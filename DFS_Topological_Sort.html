@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>DFS Topological Sort | Interactive Dry Run</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#080e19; --panel:#111b2b; --panel2:#0d1624; --border:#26364b;
+  --text:#e8eef8; --muted:#9dacc1; --blue:#60a5fa; --green:#4ade80;
+  --orange:#fb923c; --yellow:#facc15;
+  font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font-size:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
+body{padding:14px}
+button,input{font:inherit}
+button{cursor:pointer;color:var(--text);border:1px solid var(--border);border-radius:8px;background:#19263a;padding:9px 13px;white-space:nowrap;font-weight:650;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){background:#263b55;border-color:#60a5fa}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:3px}
+button:disabled{opacity:.36;cursor:default}
+button.primary{background:#2563eb;border-color:#3b82f6;color:#fff}
+button.primary:hover:not(:disabled){background:#1d4ed8}
+button.quiet{background:transparent}
+button svg{width:15px;height:15px;vertical-align:-2px;margin-right:5px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.app{height:calc(100dvh - 28px);min-height:525px;max-width:1600px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(19px,2.1vw,29px);line-height:1.1;letter-spacing:-.8px;margin:0;font-weight:760}
+.subtitle{font-size:12px;color:var(--muted);margin:5px 0 0}
+.header-actions{display:flex;gap:8px;align-items:center}
+.phase{color:#93c5fd;font-size:12px;font-weight:700;border:1px solid #23436b;background:#12243e;padding:6px 9px;border-radius:7px;white-space:nowrap}
+.phase.done{background:#143524;border-color:#266444;color:#a7f3d0}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:11px;min-width:0}
+.action{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 13px;border-left:3px solid var(--blue);min-height:70px}
+.action h2{font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--blue);margin:0 0 3px}
+.action-message{font-size:clamp(13px,1.4vw,17px);line-height:1.3;font-weight:600;margin:0;min-height:2.6em;display:flex;align-items:center}
+.action code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#a7d8ff;font-size:12px;background:#0a1423;padding:10px 12px;border-radius:7px;max-width:385px;overflow-wrap:anywhere;white-space:normal}
+.dashboard{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.07fr) minmax(0,1fr);gap:10px;min-height:0}
+.panel{padding:12px;display:flex;flex-direction:column;gap:9px;min-height:0;overflow:hidden}
+.panel-heading{display:flex;justify-content:space-between;align-items:baseline;gap:5px}
+h2{font-size:16px;margin:0;line-height:1.2;letter-spacing:-.2px}
+.panel-heading small{color:var(--muted);font-size:11px;white-space:nowrap}
+.graph-wrap{background:#0b1422;min-height:0;flex:1;display:flex;align-items:center;justify-content:center;border:1px solid #1d2a3c;border-radius:8px;overflow:hidden}
+.graph-wrap svg{width:100%;height:100%;min-height:0;max-height:480px;display:block}
+.legend{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:11px;line-height:1.2}
+.legend span{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.adj{border-top:1px solid var(--border);padding-top:7px}
+.adj h3{margin:0 0 4px;font-size:11px;color:var(--muted);font-weight:600}
+.adj-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px;font:11px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d8e3f2}
+.adj-grid b{color:var(--blue)}
+.adj-grid .active{color:var(--yellow)}
+.stack-area{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:1;min-height:0}
+.stack-unit{display:flex;flex-direction:column;min-width:0;min-height:0;gap:6px;text-align:center}
+.stack-unit h3{font-size:12px;margin:0;font-weight:650}
+.stack-unit small{font-size:10px;color:var(--muted);line-height:1.2}
+.stack-viz{flex:1;min-height:0;background:#0b1422;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.stack-viz svg{width:100%;height:100%;display:block;max-height:400px}
+.tracker-layout{flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:0}
+.section-label{display:flex;justify-content:space-between;align-items:center;gap:5px;margin:0 0 8px;font-size:12px;font-weight:700}
+.section-label small{color:var(--muted);font-size:10px;font-weight:400}
+.array{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin-bottom:9px}
+.array:last-child{margin:0}
+.array-cell{text-align:center;min-width:0}
+.array-index{margin-bottom:4px;font-size:10px;color:var(--muted);font-family:ui-monospace,monospace}
+.val{height:clamp(28px,5vh,42px);display:grid;place-items:center;border:1px solid #34445c;border-radius:6px;background:#162236;font:700 15px ui-monospace,monospace;color:var(--muted)}
+.val.visited{background:#123a2a;border-color:#287547;color:#d5ffe0}
+.val.inrec{background:#4e2b17;border-color:#b95f24;color:#ffddb8}
+.val.result{background:#143d2b;border-color:#287547;color:#d5ffe0}
+.tracker-group{padding-bottom:10px;border-bottom:1px solid var(--border)}
+.tracker-group:last-child{padding-bottom:0;border:0}
+.cycle-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:650}
+.cycle-badge{background:#143d2b;border:1px solid #266444;color:#a7f3d0;font:700 12px ui-monospace,monospace;border-radius:6px;padding:5px 8px}
+.key-idea{margin:0;font-size:12px;color:var(--muted);line-height:1.45;padding:9px;background:#0b1422;border-radius:7px;border:1px solid #1d2a3c}
+.key-idea strong{color:#e5eef9}
+footer{padding:9px 12px;display:flex;flex-direction:column;gap:7px}
+.timeline{display:flex;align-items:center;gap:10px}
+.step-label{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;min-width:84px}
+.step-label strong{color:var(--text)}
+.timeline input{flex:1;min-width:0;accent-color:#60a5fa;cursor:pointer;margin:0}
+.percent{font-size:11px;color:var(--muted);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.controls{display:flex;align-items:center;gap:6px}
+.control-spacer{flex:1}
+.keyboard{font-size:11px;color:var(--muted);white-space:nowrap}
+kbd{font:10px ui-monospace,monospace;border:1px solid var(--border);border-radius:4px;padding:1px 4px;background:#0c1522;color:#d6e2f2}
+#next{min-width:100px}
+#play{min-width:92px}
+#reset{padding:9px 11px}
+#reset svg{margin:0}
+@media(max-height:710px) and (min-width:900px){
+  body{padding:9px}.app{height:calc(100dvh - 18px);gap:7px;min-height:505px}
+  .panel{padding:9px;gap:7px}
+  .dashboard{gap:7px}
+  .action{min-height:60px;padding:7px 11px}
+  .action-message{min-height:2.5em;font-size:13.5px}
+  .action code{font-size:10.5px;padding:7px}
+  .subtitle{margin-top:3px}
+  .tracker-layout{gap:6px}
+  .tracker-group{padding-bottom:6px}
+  .section-label{margin-bottom:5px}
+  .array{margin-bottom:6px}
+  .key-idea{font-size:11px;padding:6px}
+  footer{padding:7px 9px;gap:6px}
+  button{padding:7px 9px;font-size:12px}
+  #reset{padding:7px 9px}
+}
+@media(max-width:1120px){
+ .dashboard{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,.95fr)}
+ .panel-heading small{display:none}
+ .legend{gap:7px;font-size:10px}
+ .keyboard{display:none}
+ .adj-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:899px){
+ body{padding:10px}
+ .app{height:auto;min-height:0}
+ .dashboard{grid-template-columns:1fr 1fr}
+ .graph-panel{grid-column:1/-1;min-height:345px}
+ .graph-wrap svg{height:280px;width:100%}
+ .stacks-panel,.tracker-panel{min-height:355px}
+ .action{grid-template-columns:1fr;gap:5px}
+ .action-message{min-height:0}
+ .action code{max-width:none;display:block;padding:6px 9px}
+ .controls{flex-wrap:wrap}
+ .control-spacer{display:none}
+ footer{position:sticky;bottom:4px;z-index:10;box-shadow:0 -6px 30px #080e1980}
+}
+@media(max-width:540px){
+ header{align-items:flex-start}
+ h1{font-size:20px}
+ .subtitle{font-size:11px}
+ .phase{font-size:10px;padding:5px 6px}
+ #fullscreen{display:none}
+ .dashboard{grid-template-columns:1fr}
+ .graph-panel{min-height:330px}
+ .graph-wrap svg{height:240px}
+ .stack-area{height:255px;flex:initial}
+ .stacks-panel,.tracker-panel{min-height:0}
+ .tracker-layout{gap:12px}
+ .controls button{font-size:12px;padding:7px 8px}
+ #next,#play{min-width:0}
+ .action-message{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+<header>
+ <div><h1>DFS Topological Sort</h1><p class="subtitle">LeetCode 210 · Course Schedule II · Interactive dry run</p></div>
+ <div class="header-actions"><span id="phase" class="phase">DFS traversal</span><button type="button" class="quiet" id="fullscreen" title="Enter full screen">⛶ Full screen</button></div>
+</header>
+<section class="action card" aria-live="polite" aria-atomic="true">
+ <div><h2>Current execution</h2><p class="action-message" id="message"></p></div>
+ <code id="code"></code>
+</section>
+<section class="dashboard">
+ <section class="panel card graph-panel">
+  <div class="panel-heading"><h2>Directed graph</h2><small>6 nodes · 8 edges</small></div>
+  <div class="graph-wrap"><svg id="graph" viewBox="0 0 350 235" role="img" aria-label="Directed graph showing DFS traversal"></svg></div>
+  <div class="legend"><span><i class="dot" style="background:#94a3b8"></i>Unvisited</span><span><i class="dot" style="background:#fb923c"></i>In recursion</span><span><i class="dot" style="background:#4ade80"></i>Finished</span><span><i class="dot" style="background:#facc15"></i>Active edge</span></div>
+  <div class="adj"><h3>Adjacency list (in traversal order)</h3><div class="adj-grid" id="adjacency"></div></div>
+ </section>
+ <section class="panel card stacks-panel">
+  <div class="panel-heading"><h2>Stacks</h2><small>Bottom → top</small></div>
+  <div class="stack-area">
+   <div class="stack-unit"><h3>Recursion</h3><div class="stack-viz"><svg id="recursionStack" viewBox="0 0 130 240" role="img" aria-label="Recursion stack"></svg></div><small>Active DFS calls</small></div>
+   <div class="stack-unit"><h3>Topological</h3><div class="stack-viz"><svg id="topoStack" viewBox="0 0 130 240" role="img" aria-label="Topological sorting stack"></svg></div><small>Finished nodes (st)</small></div>
+  </div>
+  <p class="key-idea"><strong>Remember:</strong> Don't push your children. Let them push themselves, then push yourself.</p>
+ </section>
+ <section class="panel card tracker-panel">
+  <div class="panel-heading"><h2>Tracking &amp; result</h2></div>
+  <div class="tracker-layout">
+   <div class="tracker-group">
+    <div class="section-label">visited <small>Ever visited?</small></div>
+    <div class="array" id="visited"></div>
+    <div class="section-label">inRec <small>In current DFS path?</small></div>
+    <div class="array" id="inRec"></div>
+   </div>
+   <div class="tracker-group cycle-row"><span>hasCycle</span><span class="cycle-badge">false</span></div>
+   <div class="tracker-group">
+    <div class="section-label">Result vector <small id="resultCount">0 / 6</small></div>
+    <div class="array" id="result"></div>
+   </div>
+   <p class="key-idea" id="trackerNote"><strong>Cycle check:</strong> A visited node is only a back edge if it is also in the current recursion path.</p>
+  </div>
+ </section>
+</section>
+<footer class="card">
+ <div class="timeline"><span class="step-label" id="stepLabel">Step <strong>1 / 23</strong></span><input type="range" id="slider" min="0" max="22" value="0" aria-label="Step through the dry run"><span class="percent" id="percent">0%</span></div>
+ <div class="controls">
+  <button type="button" id="reset" title="Reset (Home)" aria-label="Reset"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5"/></svg></button>
+  <button type="button" id="previous">← Previous</button>
+  <button type="button" id="next" class="primary">Next →</button>
+  <button type="button" id="play">▶ Play</button>
+  <div class="control-spacer"></div>
+  <span class="keyboard"><kbd>←</kbd> <kbd>→</kbd> Step</span>
+  <button type="button" id="jumpDFS" class="quiet">DFS completion</button>
+  <button type="button" id="jumpResult" class="quiet">Final result</button>
+ </div>
+</footer>
+</main>
+<script>
+'use strict';
+const nodes=[{x:55,y:35},{x:175,y:190},{x:55,y:125},{x:175,y:90},{x:295,y:190},{x:295,y:35}];
+const adjacency=[[3,2],[4],[3,1],[1],[],[1,4]];
+const edges=adjacency.flatMap((neighbors,u)=>neighbors.map(v=>[u,v]));
+const frames=[
+{c:[],s:[],r:[],e:[],msg:"Initially, all nodes are unvisited and both stacks are empty.",code:"for(int i = 0; i < numCourses; i++)"},
+{c:[0],s:[],r:[],e:[],msg:"i = 0. Node 0 is unvisited, so call DFS(0).",code:"visited[0] = true; inRec[0] = true;"},
+{c:[0,3],s:[],r:[],e:[0,3],msg:"The first child of 0 is 3. Since 3 is unvisited, call DFS(3).",code:"topoSortDFS(adj, 3, st, visited, inRec);"},
+{c:[0,3,1],s:[],r:[],e:[3,1],msg:"Node 3 has child 1. Call DFS(1).",code:"topoSortDFS(adj, 1, st, visited, inRec);"},
+{c:[0,3,1,4],s:[],r:[],e:[1,4],msg:"Node 1 has child 4. Call DFS(4).",code:"topoSortDFS(adj, 4, st, visited, inRec);"},
+{c:[0,3,1],s:[4],r:[],e:[],msg:"Node 4 has no children. It pushes itself and returns to DFS(1).",code:"st.push(4); inRec[4] = false;"},
+{c:[0,3],s:[4,1],r:[],e:[],msg:"All children of 1 are processed. Node 1 pushes itself and returns to DFS(3).",code:"st.push(1); inRec[1] = false;"},
+{c:[0],s:[4,1,3],r:[],e:[],msg:"All children of 3 are processed. Node 3 pushes itself and returns to DFS(0).",code:"st.push(3); inRec[3] = false;"},
+{c:[0,2],s:[4,1,3],r:[],e:[0,2],msg:"Node 0 still has another child, 2. It is unvisited, so call DFS(2).",code:"topoSortDFS(adj, 2, st, visited, inRec);"},
+{c:[0,2],s:[4,1,3],r:[],e:[2,3],msg:"Node 2 checks child 3. visited[3] is true, but inRec[3] is false. No cycle. Skip it.",code:"visited[3] == true && inRec[3] == false"},
+{c:[0,2],s:[4,1,3],r:[],e:[2,1],msg:"Node 2 checks child 1. It is visited and outside the recursion stack. Skip it.",code:"visited[1] == true && inRec[1] == false"},
+{c:[0],s:[4,1,3,2],r:[],e:[],msg:"Both children of 2 are processed. Node 2 pushes itself and returns to DFS(0).",code:"st.push(2); inRec[2] = false;"},
+{c:[],s:[4,1,3,2,0],r:[],e:[],msg:"Both children of 0 are processed. Finally, node 0 pushes itself.",code:"st.push(0); inRec[0] = false;"},
+{c:[5],s:[4,1,3,2,0],r:[],e:[],msg:"The outer for loop skips nodes 1, 2, 3 and 4. Node 5 is unvisited, so call DFS(5).",code:"topoSortDFS(adj, 5, st, visited, inRec);"},
+{c:[5],s:[4,1,3,2,0],r:[],e:[5,1],msg:"Child 1 of node 5 is already visited. No cycle. Skip it.",code:"visited[1] == true && inRec[1] == false"},
+{c:[5],s:[4,1,3,2,0],r:[],e:[5,4],msg:"Child 4 of node 5 is also visited. No cycle. Skip it.",code:"visited[4] == true && inRec[4] == false"},
+{c:[],s:[4,1,3,2,0,5],r:[],e:[],msg:"Node 5 pushes itself. DFS traversal is complete. No cycle was detected.",code:"st.push(5); inRec[5] = false;"},
+{c:[],s:[4,1,3,2,0],r:[5],e:[],msg:"Pop 5 from the stack and append it to result.",code:"result.push_back(st.top()); st.pop();"},
+{c:[],s:[4,1,3,2],r:[5,0],e:[],msg:"Pop 0 and append it to result.",code:"result.push_back(st.top()); st.pop();"},
+{c:[],s:[4,1,3],r:[5,0,2],e:[],msg:"Pop 2 and append it to result.",code:"result.push_back(st.top()); st.pop();"},
+{c:[],s:[4,1],r:[5,0,2,3],e:[],msg:"Pop 3 and append it to result.",code:"result.push_back(st.top()); st.pop();"},
+{c:[],s:[4],r:[5,0,2,3,1],e:[],msg:"Pop 1 and append it to result.",code:"result.push_back(st.top()); st.pop();"},
+{c:[],s:[],r:[5,0,2,3,1,4],e:[],msg:"Pop 4. The stack is empty. We have obtained a valid topological ordering!",code:"return result;"}
+];
+const el=id=>document.getElementById(id);
+const last=frames.length-1;
+let step=0,timer=null;
+function drawGraph(f,visited){
+  let markup='';
+  for(const [u,v] of edges){
+    const a=nodes[u],b=nodes[v],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),ux=dx/d,uy=dy/d;
+    const x1=a.x+23*ux,y1=a.y+23*uy,x2=b.x-24*ux,y2=b.y-24*uy;
+    const active=f.e[0]===u&&f.e[1]===v;
+    const color=active?'#facc15':'#71829a';
+    markup+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="${active?3:1.8}" stroke-linecap="round"/><g transform="translate(${x2},${y2}) rotate(${Math.atan2(dy,dx)*180/Math.PI})"><path d="M -10 -5 L 1 0 L -10 5 Z" fill="${color}"/></g>`;
+  }
+  const current=f.c.at(-1);
+  nodes.forEach((n,i)=>{
+    const active=f.c.includes(i),done=visited.has(i)&&!active;
+    const fill=active?'#9a3412':done?'#166534':'#334155';
+    const stroke=active?'#fb923c':done?'#4ade80':'#94a3b8';
+    if(current===i)markup+=`<circle cx="${n.x}" cy="${n.y}" r="27" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/>`;
+    markup+=`<g><title>Node ${i}: ${active?'in recursion':done?'finished':'unvisited'}</title><circle cx="${n.x}" cy="${n.y}" r="21" fill="${fill}" stroke="${stroke}" stroke-width="2"/><text x="${n.x}" y="${n.y}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="17" font-weight="750">${i}</text></g>`;
+  });
+  el('graph').innerHTML=markup;
+  el('adjacency').innerHTML=adjacency.map((neighbors,i)=>`<div><b>${i}</b> → ${neighbors.length?neighbors.map(n=>`<span class="${f.e[0]===i&&f.e[1]===n?'active':''}">${n}</span>`).join(', '):'—'}</div>`).join('');
+}
+function drawStack(id,values,isRecursion){
+  const stroke=isRecursion?'#fb923c':'#4ade80',fill=isRecursion?'#78391b':'#166534';
+  let svg='<path d="M18 12 V219 Q18 229 28 229 H102 Q112 229 112 219 V12" fill="none" stroke="#708198" stroke-width="2"/>';
+  values.forEach((value,i)=>{
+    const y=195-i*31;
+    svg+=`<rect x="23" y="${y}" width="84" height="28" rx="5" fill="${fill}" stroke="${stroke}"/><text x="65" y="${y+14}" font-size="14" font-weight="700" fill="#fff" text-anchor="middle" dominant-baseline="central">${isRecursion?'DFS('+value+')':value}</text>`;
+    if(i===values.length-1)svg+=`<text x="65" y="${y-6}" font-weight="700" font-size="10" fill="${stroke}" text-anchor="middle">${isRecursion?'↓ CURRENT':'↓ TOP'}</text>`;
+  });
+  if(values.length===0)svg+='<text x="65" y="125" fill="#94a3b8" font-size="13" text-anchor="middle">Empty</text>';
+  el(id).innerHTML=svg;
+  el(id).setAttribute('aria-label',(isRecursion?'Recursion stack':'Topological stack')+' from bottom to top: '+(values.join(', ')||'empty'));
+}
+function drawArray(id,values,type){
+  el(id).innerHTML=Array.from({length:6},(_,i)=>{
+    const value=values[i],isResult=type==='result';
+    const cls=isResult?(value!==undefined?'result':''):value?type:'';
+    return `<div class="array-cell"><div class="array-index">${i}</div><div class="val ${cls}">${isResult?(value??'–'):(value?1:0)}</div></div>`;
+  }).join('');
+}
+function stop(){
+  if(timer!==null)clearInterval(timer);
+  timer=null;el('play').textContent='▶ Play';el('play').setAttribute('aria-pressed','false');
+}
+function render(){
+  const f=frames[step],visited=new Set([...f.c,...f.s,...f.r]);
+  drawGraph(f,visited);drawStack('recursionStack',f.c,true);drawStack('topoStack',f.s,false);
+  drawArray('visited',nodes.map((_,i)=>visited.has(i)),'visited');
+  drawArray('inRec',nodes.map((_,i)=>f.c.includes(i)),'inrec');
+  drawArray('result',f.r,'result');
+  el('message').textContent=f.msg;el('code').textContent=f.code;
+  el('phase').textContent=step===last?'Completed':step>=17?'Stack popping':'DFS traversal';
+  el('phase').classList.toggle('done',step===last);
+  el('resultCount').textContent=f.r.length+' / 6';
+  el('stepLabel').innerHTML='Step <strong>'+(step+1)+' / '+frames.length+'</strong>';
+  el('percent').textContent=Math.round(step/last*100)+'%';
+  el('slider').value=step;
+  el('previous').disabled=step===0;el('next').disabled=step===last;
+  el('trackerNote').innerHTML=step>=17?'<strong>LIFO:</strong> Stack popping reverses the finishing order. Every prerequisite appears before its dependent course.':'<strong>Cycle check:</strong> A visited node is only a back edge if it is also in the current recursion path.';
+  if(step===last)stop();
+}
+function go(n,manual=true){
+  if(manual)stop();
+  step=Math.max(0,Math.min(last,Number(n)));render();
+}
+el('reset').addEventListener('click',()=>go(0));
+el('previous').addEventListener('click',()=>go(step-1));
+el('next').addEventListener('click',()=>go(step+1));
+el('slider').addEventListener('input',e=>go(e.target.value));
+el('jumpDFS').addEventListener('click',()=>go(16));
+el('jumpResult').addEventListener('click',()=>go(last));
+el('play').addEventListener('click',()=>{
+  if(timer!==null){stop();return;}
+  if(step===last)go(0);
+  el('play').textContent='⏸ Pause';el('play').setAttribute('aria-pressed','true');
+  timer=setInterval(()=>go(step+1,false),2300);
+});
+el('fullscreen').addEventListener('click',async()=>{
+  try{
+    if(document.fullscreenElement)await document.exitFullscreen();
+    else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+    else window.alert('Full screen is unavailable in this browser. Use your browser’s View menu to enter full screen.');
+  }catch(e){window.alert('Use your browser’s View menu to enter full screen.');}
+});
+document.addEventListener('fullscreenchange',()=>el('fullscreen').textContent=document.fullscreenElement?'⛶ Exit full screen':'⛶ Full screen');
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,textarea,select')||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key==='ArrowRight'){e.preventDefault();go(step+1);}
+  else if(e.key==='ArrowLeft'){e.preventDefault();go(step-1);}
+  else if(e.key==='Home'){e.preventDefault();go(0);}
+  else if(e.key==='End'){e.preventDefault();go(last);}
+});
+render();
+</script>
+</body>
+</html>

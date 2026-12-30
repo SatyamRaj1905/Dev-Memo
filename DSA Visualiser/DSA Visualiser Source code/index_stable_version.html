@@ -1,0 +1,1501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline' blob:; worker-src blob:; base-uri 'none'; form-action 'none'">
+<title>Traceboard — C++ DSA visualizer</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f2f5fa;--paper:#fff;--ink:#152335;--muted:#596b82;--line:#d9e1ec;--soft:#f1f5fa;--mint:#dcf5eb;--green:#096b54;--teal:#087761;--blue:#215adc;--pale:#e8efff;--amber:#f4ad35;--warm:#fff1cd;--red:#b7343a;--mono:ui-monospace,'SFMono-Regular',Consolas,'Liberation Mono',monospace}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101725;--paper:#1c283a;--ink:#e7eef7;--muted:#acbdd2;--line:#35455d;--soft:#273549;--mint:#16483f;--green:#8ce6c3;--blue:#90b5ff;--pale:#244374;--warm:#543f1d;--red:#ff9698}}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{height:100vh;height:100dvh;min-height:530px;max-width:1580px;margin:auto;display:flex;flex-direction:column;padding:14px clamp(10px,2vw,30px);gap:11px}
+header,.bar,.row,.head,.progress,.buttons,.foot,.legend{display:flex;align-items:center;gap:8px}
+header,.bar,.foot,.legend{flex-wrap:wrap}
+h1{font-size:21px;letter-spacing:-.7px;display:flex;align-items:center;gap:9px;margin:0}
+.logo{background:var(--teal);color:white;display:inline-grid;place-items:center;font:700 17px var(--mono);width:32px;height:32px;border-radius:9px}
+button,select,input,textarea{font:inherit;color:inherit}
+button,select{font-size:13px;font-weight:550;cursor:pointer;border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:8px 11px;white-space:nowrap}
+button:hover,select:hover{border-color:var(--teal)}
+button:disabled{opacity:.44;cursor:default}.primary{background:var(--teal);border-color:var(--teal);color:white}
+:focus-visible{outline:3px solid #e9a336;outline-offset:1px}
+button.flat{background:none;border-color:transparent;color:var(--muted)}
+.push{margin-left:auto}small,.small,.legend,.foot{font-size:12px;color:var(--muted)}
+#samples{max-width:245px}#tests{max-width:150px}
+.progress{font:12px var(--mono);color:var(--muted);gap:12px}
+.progress input{flex:1;min-width:55px;margin:0;accent-color:var(--teal);cursor:pointer}
+.work{display:grid;grid-template-columns:minmax(0,1.07fr) minmax(0,1fr);gap:14px;min-height:0;flex:1}
+.panel{border:1px solid var(--line);border-radius:13px;background:var(--paper);display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.left{color:#e3edff;background:#142136;border-color:#22334b}
+.head{min-height:42px;padding:8px 14px;font-size:13px;font-weight:650;border-bottom:1px solid var(--line)}
+.left .head{border-color:#304159;color:#d2e4fa}
+#location{color:#ffd388;font:12px var(--mono)}
+#code{overflow:auto;position:relative;padding:8px 0;scrollbar-width:thin;flex:1;min-height:0}
+.line{white-space:pre;tab-size:4;display:flex;font:clamp(12px,1.06vw,15px)/1.54 var(--mono);width:max-content;min-width:100%;padding-right:16px;border-left:3px solid transparent}
+.line .num{display:inline-block;text-align:right;padding-right:1em;min-width:3.6em;user-select:none;color:#91a6c1}
+.line .num:hover{color:white;cursor:pointer}.line.active{background:#443b2c;border-color:var(--amber)}.active .num{color:#ffcf7d}
+.tkw{color:#ceafff}.tchar{color:#91e4be}.tnum{color:#ffca94}.tcom{color:#9cacc0}.tfn{color:#81d3ff}
+#why{padding:12px 15px;background:#1d304b;border-top:1px solid #334966;font:13px/1.45 system-ui;overflow:auto;min-height:72px;max-height:120px;overflow-wrap:anywhere}
+#why b{display:block;margin-bottom:3px;color:#ffcc75;font-size:12px}
+#live{padding:12px;flex:1;overflow:auto;min-height:0;scrollbar-width:thin;display:flex;flex-direction:column;gap:10px}
+#live>*{flex-shrink:0}#live:empty:before{content:'Tracing…';color:var(--muted)}
+#fn{font:12px var(--mono);max-width:57%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--green)}
+#metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(81px,1fr));gap:5px}
+.metric{background:var(--soft);padding:6px 9px;border-radius:7px;font:13px var(--mono);overflow:hidden}
+.metric b{display:block;margin-top:4px;font-size:15px;overflow-wrap:anywhere;font-weight:600}
+.metric small{font:11px var(--mono);overflow-wrap:anywhere}
+.change{background:var(--warm)!important;box-shadow:inset 0 0 0 1px var(--amber)}
+.box{border:1px solid var(--line);border-radius:9px;min-width:0;padding:8px 10px;overflow:hidden}
+.box h3{font:600 13px var(--mono);margin:0 0 6px;display:flex;justify-content:space-between;gap:7px;align-items:center;overflow-wrap:anywhere}
+.box h3 small{font:11px system-ui;overflow-wrap:anywhere;text-align:right}
+.cells{display:flex;gap:4px;align-items:flex-start;overflow:auto;scrollbar-width:thin;padding:2px}
+.chunk{display:flex;flex-direction:column;text-align:center;align-items:center;gap:2px;flex-shrink:0}
+.chunk small,.axis{font:10px var(--mono);color:var(--muted)}
+.v{background:var(--soft);border-radius:5px;border:1px solid var(--line);font:600 13px var(--mono);display:grid;place-items:center;min-width:30px;min-height:29px;padding:4px 7px;white-space:pre}
+.v.seen{background:var(--mint);border-color:#47b797;color:var(--green)}.v.pending{background:var(--pale);border:1px dashed var(--blue);color:var(--blue)}
+.v.wall{background:#485a72;color:white;border-color:#485a72}
+.v.changed{background:var(--mint);border-color:var(--green)}
+.v.current{background:#235bd9;color:#fff;border-color:#235bd9}
+.v.check{outline:2px solid var(--amber);outline-offset:-2px}
+.v.read{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber)}
+.matrix{display:grid;gap:3px;overflow:auto;justify-content:safe center;max-height:34vh;scrollbar-width:thin}
+.matrix .v{min-width:24px;min-height:24px;height:var(--sz);padding:2px 4px}
+.axis{display:grid;place-items:center}
+.directions{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;text-align:center}
+.directions div{border:1px solid var(--line);border-radius:7px;font:12px/1.5 var(--mono);padding:5px 1px}
+.legend{justify-content:center;gap:10px;font-size:11px;margin-top:7px}
+.legend i{width:8px;height:8px;background:var(--c);display:inline-block;border-radius:2px;margin-right:4px}
+.graphScroll,.graphRows{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;max-height:clamp(180px,27vh,340px)}
+.graph{display:block;max-width:100%;height:auto;margin:0 auto}
+.graphKey i{border-radius:50%;width:9px;height:9px}
+.graphKey .iso{border:1px dashed var(--muted);background:none}
+.graphKey{margin-top:4px;gap:5px 14px}
+.graphRow{display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--line);font:12px/1.6 var(--mono);padding:4px 0;overflow-wrap:anywhere}
+.graphRow b{white-space:nowrap;min-width:44px;color:var(--green)}
+.graphRows{max-height:32vh}
+.graphOptions{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;margin-top:5px}
+.graphOptions>details[open],.graphOptions>.graphRows{flex-basis:100%}
+.graphFoot{margin-left:auto}
+.graphTools{display:flex;gap:4px;flex-wrap:wrap}
+.graphTools select{font:11px system-ui;padding:3px 5px;color:var(--muted);border-radius:6px}
+.edgeCount{font:600 10px var(--mono);stroke:var(--paper);stroke-width:3px;paint-order:stroke;fill:var(--ink)}
+@media(max-width:720px){.graphScroll{max-height:24vh}.graphTools select{padding:3px;font-size:11px}.graphKey{gap:5px 10px}}
+
+.streams{border-top:1px solid var(--line);padding:9px 13px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+pre{margin:4px 0 0;font:13px/1.35 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;max-height:64px;overflow:auto}
+.foot{justify-content:space-between;font-size:11px}
+dialog{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:16px;width:min(1060px,96vw);padding:22px}
+dialog::backdrop{background:#071329ab}dialog h2{font-size:20px;margin:0 0 6px}dialog p{margin:6px 0 12px}
+#guide{max-width:670px}#guide li{margin-bottom:9px}
+.fields{display:grid;grid-template-columns:2.2fr 1fr;gap:14px;margin:13px 0}
+label{font-size:13px;font-weight:600}
+textarea{display:block;margin-top:5px;width:100%;height:52vh;border:1px solid var(--line);border-radius:9px;padding:12px;resize:vertical;white-space:pre;overflow:auto;font:13px/1.55 var(--mono);tab-size:4;background:var(--soft)}
+#source{background:#142136;color:#e6f0ff}
+.error{color:var(--red);white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#warning{padding:7px 12px;background:var(--warm);border-radius:8px;max-height:80px;overflow:auto} [hidden]{display:none!important}
+details summary{font-size:12px;cursor:pointer;color:var(--muted)}details .box{margin-top:6px}
+@media(max-height:790px){main{gap:7px;padding-block:8px}.head{min-height:34px;padding-block:6px}#live{padding:8px;gap:7px}.metric{padding:5px 7px}.metric b{font-size:14px}.box{padding:6px 8px}.line{line-height:1.42}.streams pre{max-height:37px}.foot{display:none}}
+@media(max-width:1000px){#samples{max-width:165px}button,select{font-size:12px;padding:6px 8px}.bar,header{gap:5px}.work{gap:7px}.wide{display:none}.line{font-size:11.5px}}
+@media(max-width:720px){main{height:auto;min-height:0;padding:8px;gap:7px}.work{grid-template-columns:1fr}.left{height:39vh;min-height:245px}.right{height:52vh;min-height:340px}.fields{grid-template-columns:1fr}#source{height:40vh}#stdin{height:14vh}.foot{display:none}#why{min-height:60px;padding:8px 12px}h1{font-size:16px}.logo{display:none}.bar .push{margin:0}.progress{font-size:11px}.head{min-height:31px;padding:6px 10px}.line{font-size:12px}.bar{row-gap:4px}.bar button{padding:6px}#live{gap:7px}#tests,#samples{max-width:128px}header .push{margin-left:auto}dialog{padding:14px}}
+.nodeViewport{overflow:auto;max-height:clamp(170px,35vh,410px);scrollbar-width:thin;position:relative}
+.nodeScene{display:block;margin:0 auto;max-width:none}
+.ptrRow{display:flex;gap:6px;flex-wrap:wrap}
+.pointer{font:12px/1.5 var(--mono);padding:4px 8px;border-radius:6px;background:var(--soft);overflow-wrap:anywhere;border:1px solid var(--line)}
+.pointer.picked{border-color:var(--blue);color:var(--blue);background:var(--pale)}
+.pointer.picked.change{color:var(--ink)}.emptyStructure{padding:16px;text-align:center;color:var(--muted)}
+.chosen{background:var(--mint);color:var(--green);border-color:var(--green)}
+#jumpStart{font-size:11px;padding:4px 7px;background:var(--paper);color:var(--green)}
+.nodeHint{padding:8px 10px;border-radius:7px;background:var(--soft);font-size:12px}
+#guide{max-height:85vh;overflow:auto}
+#metrics:empty{display:none}
+@media(min-width:1001px) and (max-width:1220px){header .wide{display:none}#samples{max-width:195px}button,select{font-size:12px;padding:7px 8px}}
+@media(max-width:720px){.nodeViewport{max-height:22vh}.pointer{font-size:11px}.left{min-height:230px;height:34vh}.progress{flex-wrap:wrap}.progress #mode{display:none}.nodeHint{font-size:11px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1><span class="logo">&gt;_</span>Traceboard</h1><span class="small wide">C++ · DSA visualizer</span><button class="push" id="trees" title="Open binary tree depth">Trees</button><button id="lists" title="Open linked list reversal">Linked lists</button><select id="samples" aria-label="Example program"></select><select id="tests" aria-label="Test case"></select><button id="edit" class="primary">Paste code &amp; input</button><button id="save" title="Save this program and its input together with the visualizer">Save a copy</button><button id="help" aria-label="Supported C++ and help">Help</button></header>
+<div class="bar">
+<button id="prev">← Previous</button><button class="primary" id="next">Next line →</button>
+<button id="loop">Next iteration</button><button id="direction">Next direction</button><button id="node">Next cell</button><button id="call">Next call</button><button id="ret">Next return</button>
+<button id="visit" hidden>Next pointer</button><button id="link" hidden>Next link</button><button id="play" class="push">▶ Play</button><select aria-label="Playback speed" id="speed"><option value="1050">0.5×</option><option selected value="525">1×</option><option value="260">2×</option><option value="85">6×</option></select>
+<button id="reset">Reset</button><button id="end">End</button></div>
+<div class="progress"><button id="jumpStart" hidden>Algorithm start</button><span id="count">Preparing trace</span><input type="range" min="0" max="1" value="0" id="seek" aria-label="Trace step"><span id="mode"></span></div>
+<div id="warning" class="error" hidden></div>
+<div class="work">
+<section class="panel left"><div class="head">C++ <span class="small wide" style="color:#abc1db">· click a line number to jump</span><span class="push" id="location"></span></div><div id="code" tabindex="0"></div><div id="why" aria-live="polite"></div></section>
+<section class="panel right"><div class="head">Live state <span class="push" id="fn"></span></div><div id="live"></div><div class="streams"><div><small id="inputLabel">Remaining input</small><pre id="remain"></pre></div><div><small>Output</small><pre id="output"></pre></div></div></section>
+</div>
+<div class="foot"><span>Offline C++ subset simulator · Each step shows the state after the highlighted operation.</span><span>← → Step &nbsp; · &nbsp; Space Play / pause &nbsp; · &nbsp; Home / End</span></div>
+</main>
+<dialog id="editor"><h2>Trace your C++</h2><p class="small">Use main() with stdin, or paste a class Solution method and enter one JSON argument per line. Your code stays in this browser.</p><p class="nodeHint"><b>TreeNode*</b> <code>[3,9,20,null,null,15,7]</code> &nbsp; · &nbsp; <b>ListNode*</b> <code>[1,2,3,4]</code> &nbsp; · &nbsp; <b>Cycle</b> <code>{"values":[1,2,3],"pos":0}</code></p>
+<div class="fields"><label>C++ source<textarea id="source" spellcheck="false" autocorrect="off" wrap="off" placeholder="int main() { ... }"></textarea></label><label>Test case · stdin or JSON arguments<textarea id="stdin" spellcheck="false" placeholder="Standard input for main()&#10;&#10;For a Solution method&#10;[2,7,11,15]&#10;9"></textarea></label></div>
+<div id="problem" class="error" role="alert"></div><div class="buttons"><button id="clear">Clear</button><button class="push" id="cancel">Cancel</button><button class="primary" id="run">Visualize →</button></div></dialog>
+<dialog id="guide"><h2>How to use Traceboard</h2><ol>
+<li>Choose an example or use <b>Paste code &amp; input</b>. Include a complete program with <code>int main()</code>. Alternatively paste a single <code>class Solution</code> method using primitive values, strings, vectors, TreeNode* or ListNode*. Put each argument on a separate line as JSON. For example, enter <code>[2,7,11,15]</code> and then <code>9</code> on the next line. Traceboard displays the extracted function and a generated driver. For void methods it shows the first argument after the call.</li>
+<li>Each step shows the state after an operation. Conditions can take several steps. Use the slider, click an executable line number, or use the arrow keys. Reset goes to the beginning. The grid example initially opens at the BFS loop.</li>
+<li>Blue highlights the current cell. Gold indicates checks and changes. Green marks visited cells. Cards are chosen from variable types and common names such as grid, visited, adj, dp, low and mid. Graph drawings use integer adjacency lists named <code>adj</code>, <code>graph</code>, <code>g</code>, <code>adjList</code> or <code>adjacencyList</code>.</li>
+<li><b>Save a copy</b> downloads an offline HTML file containing the current program and input. Share only code and data you are comfortable sharing. No information is uploaded.</li></ol>
+<h3>Graphs</h3>
+<p>Every row of <code>vector&lt;vector&lt;int&gt;&gt; adj(n)</code> represents a vertex, even when empty. A dashed ring means no incoming or outgoing edges. The diagram groups vertices connected in either direction. Current, queued and visited highlights follow common variable names such as <code>curr</code>, <code>u</code>, <code>visited</code> and <code>vis</code>.</p>
+<p>Auto index treats <code>adj(n + 1)</code> as one-based when 0 is unused. Change the index selector if a program uses a different convention. For integer maps, Traceboard uses a declared node count such as <code>n</code> to include missing labels when the keys fit the range. Choose “Keys only” for sparse labels. Destinations are always included.</p>
+<p>Auto edges draws matching opposite entries as one undirected edge. Loop counts reflect the raw number of stored entries. Choose “Directed” to show both arrows. Repeated entries carry a multiplicity label. Open the adjacency list to inspect the exact outgoing entries. Large graphs use a scrollable list.</p>
+<h3>Binary trees and linked lists</h3>
+<p>Use <b>Trees</b> or <b>Linked lists</b> to start a trace, then choose another example in the program menu. <b>Next pointer</b> advances to a different active node. <b>Next link</b> jumps to a link change or deletion. IDs such as @2 stay with a node even if its value changes. Diagrams include detached nodes that have not been deleted.</p>
+<ul>
+<li><b>TreeNode*</b> takes a compact level-order array. For <code>[1,null,2,3]</code>, 2 is the right child of 1 and 3 is the left child of 2. Use <code>[]</code> for an empty tree or list.</li>
+<li><b>ListNode*</b> takes an integer array. To connect the tail to an earlier node, enter <code>{"values":[3,2,0,-4],"pos":1}</code>. The index is zero-based.</li>
+<li>Put additional arguments on separate lines. For lowest common ancestor, use a tree followed by two unique values, one per line. A scalar pointer argument looks up the matching node in the first input of that type. A returned node displays its subtree or list suffix.</li>
+<li>Only standard integer node layouts are modeled. You can include common node declarations, but custom constructor bodies are not executed. Use value, left, right for tree construction and value, next for lists. Fields <code>val</code>, <code>data</code> and <code>key</code> access the same integer. Simple helper methods may be used. The generated driver shows which method is called.</li>
+<li>Current limits include 180 allocated nodes and 60 nested calls. Use small inputs. The simulator checks null and deleted nodes, but does not model full C++ memory management, arbitrary pointer arithmetic, or every lifetime rule.</li>
+</ul>
+<h3>Supported subset</h3>
+<p>Numbers, ASCII chars and strings, cin and cout, common expressions, if/else, for and range-for, while, functions, recursion, references, arrays, vectors, pairs, stacks, queues, deques, priority queues, sets, maps and selected algorithms such as sort, reverse, swap and binary search.</p>
+<p>This is a teaching simulator, not a compiler or validator. It does not implement the entire C++ standard. Outside the supported node types, no raw pointers, general classes, custom structs, macros, lambdas, arbitrary headers, files, or compiled libraries. Native integer widths, floating-point formatting, iterator semantics, evaluation order and unordered container order may differ. Use a compiler to verify submissions.</p>
+<p>Use small examples. Traces stop at 6,000 events, 60 call frames, 2,000 elements per container, the memory limit, or the time limit. Some unsupported programs may produce different results instead of errors.</p>
+<button class="primary" id="closeHelp">Got it</button></dialog>
+<script id="cases" type="application/json">[{"title": "Grid BFS \u00b7 Melting Icecream", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n, m, k;\n    cin \u003e\u003e n \u003e\u003e m \u003e\u003e k;\n    vector\u003cstring\u003e grid(n);\n    int srcRow, srcCol, destRow, destCol;\n    for (int i = 0; i \u003c n; i++) {\n        cin \u003e\u003e grid[i];\n        for (int j = 0; j \u003c m; j++) {\n            if (grid[i][j] == 'i') {\n                srcRow = i;\n                srcCol = j;\n            } else if (grid[i][j] == 'h') {\n                destRow = i;\n                destCol = j;\n            }\n        }\n    }\n    vector\u003cvector\u003cbool\u003e\u003e visited(n, vector\u003cbool\u003e(m, false));\n    queue\u003cpair\u003cint, int\u003e\u003e que;\n    que.push({srcRow, srcCol});\n    visited[srcRow][srcCol] = true;\n\n    int levelSize = 1;\n    int result = 0;\n    int dx[] = {-1, 1, 0, 0};\n    int dy[] = {0, 0, -1, 1};\n\n    while (!que.empty()) {\n        int x = que.front().first;\n        int y = que.front().second;\n        que.pop();\n        levelSize--;\n        if (x == destRow \u0026\u0026 y == destCol) {\n            if (result \u003c= k)\n                cout \u003c\u003c \"YES\";\n            else cout \u003c\u003c \"NO\";\n            return 0;\n        }\n        for (int d = 0; d \u003c 4; d++) {\n            int nx = x + dx[d];\n            int ny = y + dy[d];\n            if (nx \u003e= 0 \u0026\u0026 nx \u003c n \u0026\u0026\n                ny \u003e= 0 \u0026\u0026 ny \u003c m \u0026\u0026\n                grid[nx][ny] != '#' \u0026\u0026\n                !visited[nx][ny]) {\n                que.push({nx, ny});\n                visited[nx][ny] = true;\n            }\n        }\n        if (levelSize == 0) {\n            result++;\n            levelSize = que.size();\n        }\n    }\n    cout \u003c\u003c \"NO\";\n    return 0;\n}\n", "tests": [["Sample 1", "5 5 16\ni#***\n*#*#*\n*#*#*\n*#*#*\n***#h", "YES"], ["Sample 2", "5 5 15\ni****\n####*\n*****\n*####\n****h", "NO"], ["Branching", "4 4 6\ni***\n*#**\n**#*\n***h", "YES"], ["Blocked", "4 4 8\ni***\n*##*\n**##\n**#h", "NO"]], "start": "while (!que"}, {"title": "Graph BFS \u00b7 Avoiding Cities", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n, m, src, dest;\n    cin \u003e\u003e n \u003e\u003e m \u003e\u003e src \u003e\u003e dest;\n    vector\u003cint\u003e cursed(n);\n    for (int \u0026x : cursed) cin \u003e\u003e x;\n    vector\u003cvector\u003cint\u003e\u003e adj(n);\n    while (m--) {\n        int u, v;\n        cin \u003e\u003e u \u003e\u003e v;\n        adj[u].push_back(v);\n        adj[v].push_back(u);\n    }\n    if (cursed[src] || cursed[dest]) {\n        cout \u003c\u003c -1;\n        return 0;\n    }\n\n    queue\u003cint\u003e que;\n    vector\u003cbool\u003e visited(n, false);\n    que.push(src);\n    visited[src] = true;\n    int levelSize = 1, result = 0;\n\n    while (!que.empty()) {\n        int u = que.front();\n        que.pop();\n        levelSize--;\n        if (u == dest) {\n            cout \u003c\u003c result;\n            return 0;\n        }\n        for (int v : adj[u]) {\n            if (!visited[v] \u0026\u0026 !cursed[v]) {\n                que.push(v);\n                visited[v] = true;\n            }\n        }\n        if (levelSize == 0) {\n            result++;\n            levelSize = que.size();\n        }\n    }\n    cout \u003c\u003c -1;\n    return 0;\n}\n", "tests": [["Detour", "5 5\n0 2\n0 1 0 0 0\n0 1\n1 2\n0 3\n3 4\n4 2", "3"], ["Disconnected", "5 3\n0 4\n0 0 0 0 0\n0 1\n0 2\n3 4", "-1"]], "start": "while (!que"}, {"title": "Graph BFS \u00b7 Unreachable pairs", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main(){\n\n    int n, m;\n    cin \u003e\u003e n \u003e\u003e m;\n\n    vector\u003cvector\u003cint\u003e\u003e edges(m, vector\u003cint\u003e(2));\n\n    // Step 1 -\u003e Taking input\n    for(int i = 0; i \u003c m; i++){\n        cin \u003e\u003e edges[i][0] \u003e\u003e edges[i][1];\n    }\n\n    vector\u003cbool\u003e visited(n, false);\n    vector\u003cvector\u003cint\u003e\u003e adj(n);\n\n    // Step 2 -\u003e Constructing adjacency list\n    for(auto \u0026node : edges){\n        int u = node[0];\n        int v = node[1];\n\n        adj[u].push_back(v);\n        adj[v].push_back(u);\n    }\n\n    queue\u003cint\u003e que;\n\n    long long result = 0;\n    long long remaining = n;\n\n    // Step 3 -\u003e Finding the size of each component\n    for(int i = 0; i \u003c n; i++){\n\n        if(visited[i]){\n            continue;\n        }\n\n        long long size = 1;\n\n        visited[i] = true;\n        que.push(i);\n\n        while(!que.empty()){\n            int curr = que.front();\n            que.pop();\n\n            for(int \u0026v : adj[curr]){\n                if(!visited[v]){\n                    que.push(v);\n                    visited[v] = true;\n                    size++;\n                }\n            }\n        }\n\n        // Step 4 -\u003e Counting unreachable pairs\n        result += size * (remaining - size);\n        remaining -= size;\n    }\n\n    cout \u003c\u003c result \u003c\u003c endl;\n\n    return 0;\n}\n", "start": "long long remaining = n", "tests": [["Isolated node 3", "7 5\n0 2\n0 5\n2 4\n1 6\n5 4\n", "14"], ["All isolated", "4 0", "6"], ["One node", "1 0", "0"], ["Connected", "4 3\n0 1\n1 2\n2 3", "0"], ["Isolated ends", "5 2\n1 2\n2 3", "7"]]}, {"title": "Binary search", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n, target;\n    cin \u003e\u003e n \u003e\u003e target;\n    vector\u003cint\u003e a(n);\n    for (int \u0026x : a) cin \u003e\u003e x;\n    int low = 0, high = n - 1;\n    while (low \u003c= high) {\n        int mid = low + (high - low) / 2;\n        if (a[mid] == target) {\n            cout \u003c\u003c mid;\n            return 0;\n        }\n        if (a[mid] \u003c target)\n            low = mid + 1;\n        else\n            high = mid - 1;\n    }\n    cout \u003c\u003c -1;\n}\n", "tests": [["Found", "8 13\n1 3 5 7 9 11 13 15", "6"], ["Missing", "8 10\n1 3 5 7 9 11 13 15", "-1"]], "start": "while (low"}, {"title": "Sliding window \u00b7 Maximum sum", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n, k;\n    cin \u003e\u003e n \u003e\u003e k;\n    vector\u003cint\u003e arr(n);\n    for (int \u0026x : arr) cin \u003e\u003e x;\n    int left = 0, sum = 0, best = INT_MIN;\n    for (int right = 0; right \u003c n; right++) {\n        sum += arr[right];\n        if (right - left + 1 == k) {\n            best = max(best, sum);\n            sum -= arr[left];\n            left++;\n        }\n    }\n    cout \u003c\u003c best;\n}\n", "tests": [["Mixed", "7 3\n2 1 5 1 3 2 8", "13"], ["Negative", "5 2\n-4 -3 -8 -3 -2", "-5"]], "start": "for (int right"}, {"title": "Recursion \u00b7 Fibonacci", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint fib(int n) {\n    if (n \u003c= 1) return n;\n    int left = fib(n - 1);\n    int right = fib(n - 2);\n    return left + right;\n}\n\nint main() {\n    int n;\n    cin \u003e\u003e n;\n    cout \u003c\u003c fib(n);\n}\n", "tests": [["Recursive", "5", "5"], ["Base case", "1", "1"]], "start": "cout \u003c\u003c fib"}, {"title": "DP \u00b7 Longest common subsequence", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    string a, b;\n    cin \u003e\u003e a \u003e\u003e b;\n    int n = a.size(), m = b.size();\n    vector\u003cvector\u003cint\u003e\u003e dp(n + 1, vector\u003cint\u003e(m + 1));\n    for (int i = 1; i \u003c= n; i++) {\n        for (int j = 1; j \u003c= m; j++) {\n            if (a[i - 1] == b[j - 1])\n                dp[i][j] = 1 + dp[i - 1][j - 1];\n            else\n                dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);\n        }\n    }\n    cout \u003c\u003c dp[n][m];\n}\n", "tests": [["Shared letters", "abcde ace", "3"], ["No overlap", "abc xyz", "0"]], "start": "for (int i"}, {"title": "Sorting \u00b7 Bubble sort", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n;\n    cin \u003e\u003e n;\n    vector\u003cint\u003e a(n);\n    for (int \u0026x : a) cin \u003e\u003e x;\n    for (int i = 0; i \u003c n - 1; i++) {\n        bool changed = false;\n        for (int j = 0; j \u003c n - i - 1; j++) {\n            if (a[j] \u003e a[j + 1]) {\n                swap(a[j], a[j + 1]);\n                changed = true;\n            }\n        }\n        if (!changed) break;\n    }\n    for (int x : a) cout \u003c\u003c x \u003c\u003c ' ';\n}\n", "tests": [["Mixed", "6\n8 4 6 1 2 5", "1 2 4 5 6 8"], ["Sorted", "3\n1 2 3", "1 2 3"]], "start": "for (int i"}, {"title": "Stack \u00b7 Balanced parentheses", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    string s;\n    cin \u003e\u003e s;\n    stack\u003cchar\u003e st;\n    for (char c : s) {\n        if (c == '(') {\n            st.push(c);\n        } else if (st.empty()) {\n            cout \u003c\u003c \"NO\";\n            return 0;\n        } else {\n            st.pop();\n        }\n    }\n    cout \u003c\u003c (st.empty() ? \"YES\" : \"NO\");\n}\n", "tests": [["Balanced", "(())()", "YES"], ["Extra closing", "())", "NO"]], "start": "for (char"}, {"title": "Hash map \u00b7 Frequencies", "code": "#include \u003cbits/stdc++.h\u003e\nusing namespace std;\n\nint main() {\n    int n;\n    cin \u003e\u003e n;\n    vector\u003cint\u003e a(n);\n    for (int \u0026x : a) cin \u003e\u003e x;\n    map\u003cint, int\u003e freq;\n    for (int x : a) {\n        freq[x]++;\n    }\n    for (auto [value, count] : freq) {\n        cout \u003c\u003c value \u003c\u003c \" \" \u003c\u003c count \u003c\u003c endl;\n    }\n}\n", "tests": [["Repeated", "7\n2 1 3 2 1 2 1", "1 3\n2 3\n3 1"], ["Single", "1\n8", "8 1"]], "start": "for (int x"}, {"title": "Tree \u00b7 Maximum depth", "code": "class Solution {\npublic:\n    int maxDepth(TreeNode* root) {\n        if (!root) return 0;\n\n        int left = maxDepth(root-\u003eleft);\n        int right = maxDepth(root-\u003eright);\n        return 1 + max(left, right);\n    }\n};\n", "tests": [["Balanced", "[3,9,20,null,null,15,7]", "3"], ["One side", "[1,null,2,null,3,null,4]", "4"], ["Empty", "[]", "0"]], "nodes": true}, {"title": "Tree \u00b7 Inorder", "code": "class Solution {\npublic:\n    void visit(TreeNode* node, vector\u003cint\u003e\u0026 values) {\n        if (!node) return;\n            visit(node-\u003eleft, values);\n        values.push_back(node-\u003eval);\n        visit(node-\u003eright, values);\n    }\n\n    vector\u003cint\u003e inorderTraversal(TreeNode* root) {\n        vector\u003cint\u003e result;\n        visit(root, result);\n        return result;\n    }\n};\n", "tests": [["Seven nodes", "[5,3,7,2,4,6,8]", "[2, 3, 4, 5, 6, 7, 8]"], ["Sparse", "[1,null,2,3]", "[1, 3, 2]"], ["Empty", "[]", "[]"]], "nodes": true}, {"title": "Tree \u00b7 Preorder", "code": "class Solution {\npublic:\n    void visit(TreeNode* node, vector\u003cint\u003e\u0026 values) {\n        if (!node) return;\n            values.push_back(node-\u003eval);\n        visit(node-\u003eleft, values);\n        visit(node-\u003eright, values);\n    }\n\n    vector\u003cint\u003e preorderTraversal(TreeNode* root) {\n        vector\u003cint\u003e result;\n        visit(root, result);\n        return result;\n    }\n};\n", "tests": [["Seven nodes", "[5,3,7,2,4,6,8]", "[5, 3, 2, 4, 7, 6, 8]"], ["Sparse", "[1,null,2,3]", "[1, 2, 3]"], ["Empty", "[]", "[]"]], "nodes": true}, {"title": "Tree \u00b7 Postorder", "code": "class Solution {\npublic:\n    void visit(TreeNode* node, vector\u003cint\u003e\u0026 values) {\n        if (!node) return;\n            visit(node-\u003eleft, values);\n        visit(node-\u003eright, values);\n        values.push_back(node-\u003eval);\n    }\n\n    vector\u003cint\u003e postorderTraversal(TreeNode* root) {\n        vector\u003cint\u003e result;\n        visit(root, result);\n        return result;\n    }\n};\n", "tests": [["Seven nodes", "[5,3,7,2,4,6,8]", "[2, 4, 3, 6, 8, 7, 5]"], ["Sparse", "[1,null,2,3]", "[3, 2, 1]"], ["Empty", "[]", "[]"]], "nodes": true}, {"title": "Tree \u00b7 Level order", "code": "class Solution {\npublic:\n    vector\u003cvector\u003cint\u003e\u003e levelOrder(TreeNode* root) {\n        vector\u003cvector\u003cint\u003e\u003e levels;\n        if (!root) return levels;\n        queue\u003cTreeNode*\u003e que;\n        que.push(root);\n\n        while (!que.empty()) {\n            int levelSize = que.size();\n            vector\u003cint\u003e row;\n            while (levelSize--) {\n                TreeNode* node = que.front();\n                que.pop();\n                row.push_back(node-\u003eval);\n                if (node-\u003eleft) que.push(node-\u003eleft);\n                if (node-\u003eright) que.push(node-\u003eright);\n            }\n            levels.push_back(row);\n        }\n        return levels;\n    }\n};\n", "tests": [["Three levels", "[3,9,20,null,null,15,7]", "[[3], [9, 20], [15, 7]]"], ["Empty", "[]", "[]"]], "nodes": true}, {"title": "Tree \u00b7 Diameter", "code": "class Solution {\npublic:\n    int best = 0;\n\n    int height(TreeNode* node) {\n        if (!node) return 0;\n        int left = height(node-\u003eleft);\n        int right = height(node-\u003eright);\n        best = max(best, left + right);\n        return 1 + max(left, right);\n    }\n\n    int diameterOfBinaryTree(TreeNode* root) {\n        height(root);\n        return best;\n    }\n};\n", "tests": [["Longest path", "[1,2,3,4,5]", "3"], ["Single node", "[1]", "0"]], "nodes": true}, {"title": "Tree \u00b7 Balanced height", "code": "class Solution {\npublic:\n    int height(TreeNode* node) {\n        if (!node) return 0;\n        int L = height(node-\u003eleft);\n        if (L == -1) return -1;\n        int R = height(node-\u003eright);\n        if (R == -1 || abs(L - R) \u003e 1) return -1;\n        return 1 + max(L, R);\n    }\n\n    bool isBalanced(TreeNode* root) {\n        return height(root) != -1;\n    }\n};\n", "tests": [["Balanced", "[3,9,20,null,null,15,7]", "true"], ["Unbalanced", "[1,2,null,3]", "false"]], "nodes": true}, {"title": "Tree \u00b7 Lowest common ancestor", "code": "class Solution {\npublic:\n    TreeNode* lowestCommonAncestor(\n        TreeNode* root, TreeNode* p, TreeNode* q) {\n        if (!root || root == p || root == q)\n            return root;\n\n        TreeNode* a = lowestCommonAncestor(root-\u003eleft, p, q);\n        TreeNode* b = lowestCommonAncestor(root-\u003eright, p, q);\n        if (a \u0026\u0026 b) return root;\n        return a ? a : b;\n    }\n};\n", "tests": [["Same branch", "[5,3,7,2,4,6,8]\n2\n4", "[3, 2, 4]"], ["Across root", "[5,3,7,2,4,6,8]\n4\n8", "[5, 3, 7, 2, 4, 6, 8]"]], "nodes": true}, {"title": "Tree \u00b7 Invert", "code": "class Solution {\npublic:\n    TreeNode* invertTree(TreeNode* root) {\n        if (!root) return nullptr;\n        swap(root-\u003eleft, root-\u003eright);\n        invertTree(root-\u003eleft);\n        invertTree(root-\u003eright);\n        return root;\n    }\n};\n", "tests": [["Mirror", "[3,9,20,null,null,15,7]", "[3, 20, 9, 7, 15]"], ["Sparse", "[1,null,2,3]", "[1, 2, null, null, 3]"]], "nodes": true}, {"title": "BST \u00b7 Search", "code": "class Solution {\npublic:\n    TreeNode* searchBST(TreeNode* root, int target) {\n        while (root \u0026\u0026 root-\u003eval != target) {\n            if (target \u003c root-\u003eval)\n                root = root-\u003eleft;\n            else\n                root = root-\u003eright;\n        }\n        return root;\n    }\n};\n", "tests": [["Found", "[5,3,7,2,4,6,8]\n7", "[7, 6, 8]"], ["Missing", "[5,3,7,2,4,6,8]\n9", "[]"]], "nodes": true}, {"title": "BST \u00b7 Insert", "code": "class Solution {\npublic:\n    TreeNode* insertIntoBST(TreeNode* root, int val) {\n        if (!root) return new TreeNode(val);\n        if (val \u003c root-\u003eval)\n            root-\u003eleft = insertIntoBST(root-\u003eleft, val);\n        else if (val \u003e root-\u003eval)\n            root-\u003eright = insertIntoBST(root-\u003eright, val);\n        return root;\n    }\n};\n", "tests": [["Right child", "[4,2,7,1,3]\n5", "[4, 2, 7, 1, 3, 5]"], ["First node", "[]\n9", "[9]"]], "nodes": true}, {"title": "BST \u00b7 Delete", "code": "class Solution {\npublic:\n    TreeNode* deleteNode(TreeNode* root, int key) {\n        if (!root) return nullptr;\n        if (key \u003c root-\u003eval) {\n            root-\u003eleft = deleteNode(root-\u003eleft, key);\n        } else if (key \u003e root-\u003eval) {\n            root-\u003eright = deleteNode(root-\u003eright, key);\n        } else if (!root-\u003eleft || !root-\u003eright) {\n            TreeNode* child = root-\u003eleft ? root-\u003eleft : root-\u003eright;\n            delete root;\n            return child;\n        } else {\n            TreeNode* next = root-\u003eright;\n            while (next-\u003eleft) next = next-\u003eleft;\n            root-\u003eval = next-\u003eval;\n            root-\u003eright = deleteNode(root-\u003eright, next-\u003eval);\n        }\n        return root;\n    }\n};\n", "tests": [["Two children", "[5,3,7,2,4,6,8]\n3", "[5, 4, 7, 2, null, 6, 8]"], ["Delete root", "[4,2]\n4", "[2]"], ["Leaf", "[5,3,7,2,4,6,8]\n8", "[5, 3, 7, 2, 4, 6]"]], "nodes": true}, {"title": "List \u00b7 Reverse", "code": "class Solution {\npublic:\n    ListNode* reverseList(ListNode* head) {\n        ListNode* prev = nullptr;\n        ListNode* curr = head;\n\n        while (curr) {\n            ListNode* next = curr-\u003enext;\n            curr-\u003enext = prev;\n            prev = curr;\n            curr = next;\n        }\n        return prev;\n    }\n};\n", "tests": [["Five nodes", "[1,2,3,4,5]", "[5, 4, 3, 2, 1]"], ["Duplicates", "[4,2,4,2]", "[2, 4, 2, 4]"], ["Empty", "[]", "[]"]], "nodes": true}, {"title": "List \u00b7 Reverse recursively", "code": "class Solution {\npublic:\n    ListNode* reverseList(ListNode* head) {\n        if (!head || !head-\u003enext) return head;\n        ListNode* tail = reverseList(head-\u003enext);\n        head-\u003enext-\u003enext = head;\n        head-\u003enext = nullptr;\n        return tail;\n    }\n};\n", "tests": [["Four nodes", "[1,2,3,4]", "[4, 3, 2, 1]"], ["Single", "[8]", "[8]"]], "nodes": true}, {"title": "List \u00b7 Middle node", "code": "class Solution {\npublic:\n    ListNode* middleNode(ListNode* head) {\n        ListNode* slow = head;\n        ListNode* fast = head;\n        while (fast \u0026\u0026 fast-\u003enext) {\n            slow = slow-\u003enext;\n            fast = fast-\u003enext-\u003enext;\n        }\n        return slow;\n    }\n};\n", "tests": [["Odd length", "[1,2,3,4,5]", "[3, 4, 5]"], ["Even length", "[1,2,3,4]", "[3, 4]"]], "nodes": true}, {"title": "List \u00b7 Detect cycle", "code": "class Solution {\npublic:\n    bool hasCycle(ListNode* head) {\n        ListNode *slow = head, *fast = head;\n        while (fast \u0026\u0026 fast-\u003enext) {\n            slow = slow-\u003enext;\n            fast = fast-\u003enext-\u003enext;\n            if (slow == fast) return true;\n        }\n        return false;\n    }\n};\n", "tests": [["Back edge", "{\"values\":[3,2,0,-4],\"pos\":1}", "true"], ["Acyclic", "[1,2,3,4]", "false"], ["Self loop", "{\"values\":[7],\"pos\":0}", "true"]], "nodes": true}, {"title": "List \u00b7 Merge sorted lists", "code": "class Solution {\npublic:\n    ListNode* mergeTwoLists(ListNode* a, ListNode* b) {\n        ListNode dummy(0);\n        ListNode* tail = \u0026dummy;\n        while (a \u0026\u0026 b) {\n            if (a-\u003eval \u003c= b-\u003eval) {\n                tail-\u003enext = a;\n                a = a-\u003enext;\n            } else {\n                tail-\u003enext = b;\n                b = b-\u003enext;\n            }\n            tail = tail-\u003enext;\n        }\n        tail-\u003enext = a ? a : b;\n        return dummy.next;\n    }\n};\n", "tests": [["Interleaved", "[1,2,4]\n[1,3,4]", "[1, 1, 2, 3, 4, 4]"], ["Empty first", "[]\n[4,8]", "[4, 8]"]], "nodes": true}, {"title": "List \u00b7 Delete by value", "code": "class Solution {\npublic:\n    ListNode* removeElements(ListNode* head, int val) {\n        ListNode dummy(0, head);\n        ListNode* prev = \u0026dummy;\n        while (prev-\u003enext) {\n            if (prev-\u003enext-\u003eval == val) {\n                ListNode* removed = prev-\u003enext;\n                prev-\u003enext = removed-\u003enext;\n                delete removed;\n            } else {\n                prev = prev-\u003enext;\n            }\n        }\n        return dummy.next;\n    }\n};\n", "tests": [["Repeated", "[1,2,6,3,4,5,6]\n6", "[1, 2, 3, 4, 5]"], ["All removed", "[7,7,7]\n7", "[]"]], "nodes": true}]</script>
+<script id="shared" type="application/json">null</script>
+<script id="engine" type="text/plain">
+function traceCpp(source,input){
+"use strict";
+let pos=0,tok=[],where=1,cycle=0,total=0,out='',cursor=0,history=[],access=[],allocated=0;
+const functions=new Map(),global=new Map(),frames=[],aliases=new Map([['size_t','int'],['int32_t','int'],['int64_t','long long']]);
+// Node references are small typed handles. Every event stores a detached graph snapshot.
+const nodeTypes=new Map([['TreeNode','tree'],['ListNode','list'],['Node',/\b(?:left|right)\b/.test(source)&&!/(->|\.)\s*next\b/.test(source)?'tree':'list']]);
+const heap=new Map(),nodeName=ty=>ty.replace(/\*$/,''),isNode=ty=>nodeTypes.has(nodeName(ty)),ptr=ty=>isNode(ty)&&ty.endsWith('*');
+let serial=0,reads=[],mutations=[],printResult=false,focusID=0;
+const directFields=['val','data','key','value','item'];
+function deref(v){
+ init(v);
+ if(!isNode(v.t))error('Expected a tree or list node.');
+ if(v.a===0)error('Null pointer access. Check this pointer before reading its fields.');
+ let obj=heap.get(v.a);
+ if(!obj||obj.dead)error('The node @'+v.a+' has already been deleted.');
+ return obj
+}
+function refText(id){
+ if(id===0)return 'null';
+ if(id===undefined)return 'uninitialized';
+ const n=heap.get(id);
+ return '@'+id+(n?.dead?' (deleted)':n?' ('+n.value.a+')':'')
+}
+function pointer(ty,v,zero=true){
+ if(!v)return V(ty,zero?0:undefined);
+ if(v.t==='list')return pointer(ty,v.a[0],true);
+ init(v);
+ if(v.a===0&&!isNode(v.t))return V(ty,0);
+ if(!isNode(v.t)||nodeName(v.t)!==nodeName(ty))error('Expected '+ty+' or nullptr, got '+v.t+'.');
+ return V(ty,v.a)
+}
+function createNode(ty,args,local=false){
+ if(serial>=180)error('Node limit reached. Use at most 180 allocated nodes per trace.');
+ const name=nodeName(ty),kind=nodeTypes.get(name),id=++serial;
+ if(args.length===1&&args[0].t==='list')args=args[0].a;
+ if(!kind)error('Only TreeNode, ListNode and Node allocations are supported.');
+ let val=args[0]?num(args[0]):0;
+ if(!Number.isSafeInteger(val))error('Node values must be safe integers.');
+ if(args.length>3)error('Use the standard integer node constructor.');
+ const obj={id,kind,name,value:I(val),links:{},local};
+ const keys=kind==='tree'?['left','right']:['next','prev'];
+ keys.forEach((key,i)=>obj.links[key]=pointer(name+'*',args[i+1]));
+ heap.set(id,obj);mutations.push({id,key:'new',to:val});focusID=id;
+ return V(local?name:name+'*',id)
+}
+function field(a,id){
+ const obj=deref(a);
+ const f=directFields.includes(id)?obj.value:Object.hasOwn(obj.links,id)?obj.links[id]:null;
+ if(!f)error('Unsupported '+obj.name+' field '+id+'.');
+ reads.push({id:obj.id,key:id,to:isNode(f.t)?f.a:null});focusID=obj.id;
+ return f
+}
+function change(a,b){
+ if(heap.size){
+ for(const n of heap.values()){
+ if(n.dead)continue;
+ const key=a===n.value?'val':Object.keys(n.links).find(k=>n.links[k]===a);
+ if(key&&a.a!==b.a){mutations.push({id:n.id,key,from:a.a,to:b.a});focusID=n.id;break}
+ }
+ }
+ a.a=b.a;return a
+}
+function newFromInput(ty,text){
+ const name=nodeName(ty),tree=nodeTypes.get(name)==='tree';
+ let json;try{json=JSON.parse(text)}catch{error('Expected JSON node input.')}
+ const raw=json?.values&&Array.isArray(json.values)?json.values:json;
+ const a=raw===null?[]:raw;
+ if(!Array.isArray(a)||a.length>361||!a.every(z=>(tree&&z===null)||Number.isSafeInteger(z)))error('Use an integer array'+(tree?' with null for missing children.':'.'));
+ const empty=V(ty,0);if(!a.length||a[0]===null){if(a.some(v=>v!==null))error('An empty root cannot have children.');return empty}
+ const add=x=>createNode(name,[I(x)]),root=add(a[0]),nodes=[root];
+ if(tree){
+ let i=1;
+ for(let j=0;j<nodes.length&&i<a.length;j++){
+ const n=deref(nodes[j]);
+ for(const key of ['left','right']){
+ if(i>=a.length)break;let z=a[i++];if(z===null)continue;
+ const child=add(z);nodes.push(child);n.links[key].a=child.a
+ }
+ }
+ if(a.slice(i).some(z=>z!==null))error('Extra node after the last parent. Use compact level-order input.');
+ }else{
+ for(let i=1;i<a.length;i++){
+ const node=add(a[i]);deref(nodes[i-1]).links.next.a=node.a;
+ if(name==='Node'&&/\bprev\b/.test(source)&&/(->|\.)prev\b/.test(source))deref(node).links.prev.a=nodes[i-1].a;
+ nodes.push(node)
+ }
+ const at=json?.pos??-1;if(!Number.isInteger(at)||at< -1||at>=nodes.length)error('Cycle pos must be -1 or a valid zero-based list index.');
+ if(at>=0)deref(nodes.at(-1)).links.next.a=nodes[at].a
+ }
+ focusID=root.a;return root
+}
+function findNode(start,key){
+ const nodes=[start],seen=new Set(),matches=[];
+ for(let i=0;i<nodes.length;i++){
+ let v=nodes[i];if(!v.a||seen.has(v.a))continue;seen.add(v.a);
+ const n=deref(v);if(n.value.a===key)matches.push(v);
+ if(n.kind==='tree')nodes.push(n.links.left,n.links.right);else nodes.push(n.links.next)
+ }
+ if(matches.length!==1)error('Expected exactly one node with value '+key+' in the first input. Found '+matches.length+'.');
+ return copy(matches[0])
+}
+function nodeOutput(v){
+ if(v.t==='bool')return v.a?'true':'false';
+ if(Array.isArray(v.a))return '['+v.a.map(nodeOutput).join(', ')+']';
+ if(!isNode(v.t))return str(v);
+ init(v);
+ const queue=[v],seen=new Map(),values=[];
+ for(let i=0;i<queue.length;i++){
+ const p=queue[i];if(!p.a){values.push(null);continue}
+ const n=deref(p);
+ if(seen.has(n.id)){
+ if(n.kind==='list')return '['+values.join(', ')+'] → cycle at index '+seen.get(n.id);
+ error('The returned tree has a cycle or a shared child. Check its links.')
+ }
+ seen.set(n.id,i);values.push(n.value.a);
+ if(n.kind==='tree')queue.push(n.links.left,n.links.right);else if(n.links.next.a)queue.push(n.links.next)
+ }
+ while(values.at(-1)===null)values.pop();
+ return '['+values.map(v=>v===null?'null':v).join(', ')+']'
+}
+function captureHeap(state,vars){
+ const points=[];
+ for(const [key,v] of vars)if(isNode(v.t))points.push({key,id:v.a,type:nodeTypes.get(nodeName(v.t))});
+ if(!heap.size&&!points.length&&!reads.length&&!mutations.length)return;
+ const nodes=[];
+ for(const obj of heap.values()){
+ if(obj.dead)continue;
+ const n={id:obj.id,kind:obj.kind,value:obj.value.a};
+ for(const [key,v] of Object.entries(obj.links))n[key]=v.a;
+ nodes.push(n)
+ }
+ const last=history.at(-1);
+ const prev=last?.points||[];
+ const moved=points.filter(p=>prev.find(q=>q.key===p.key)?.id!==p.id);
+ const preferred=['curr','current','cur','temp','slow','node','root','head','p','traceAnswer'];
+ const main=preferred.map(k=>points.find(p=>p.key===k)).find(Boolean)||points[0];
+ const active=state.kind==='enter'||state.kind==='return'?main?.id:focusID||moved.at(-1)?.id||main?.id;
+ const linkChange=mutations.find(z=>z.key!=='new');
+ if(linkChange&&linkChange.key!=='delete'){
+ const z=linkChange,f=z.key==='val'?String:refText;
+ state.why='@'+z.id+'.'+z.key+' changed from '+f(z.from)+' to '+f(z.to)+'.'+(mutations.length>1?' '+state.why:'')
+ }else if(reads.length&&state.kind!=='call'&&state.why.length<100){
+ const z=reads.at(-1);state.why+=' Read @'+z.id+'.'+z.key+(z.to===null?'':' → '+refText(z.to))+'.'
+ }
+ state.nodes=nodes;state.points=points;state.active=active||0;state.reads=reads;
+ state.changes=mutations;state.moved=moved.map(p=>p.key);
+ state.rewired=mutations.some(z=>['next','prev','left','right','delete'].includes(z.key));
+ reads=[];mutations=[];focusID=0
+}
+function nodeDefinition(){
+ const l=line();take();const id=name();
+ if(!nodeTypes.has(id))error('Use a TreeNode, ListNode or Node definition for this simulator.',l);
+ if(eat(';'))return;
+ take('{');let dep=1,keys=[];
+ while(dep){let q=take();if(q==='{')dep++;if(q==='}')dep--;if(dep===1)keys.push(q)}
+ take(';');
+ const isTree=keys.includes('left')&&keys.includes('right');
+ if(!isTree&&!keys.includes('next'))error('Expected left/right for a binary tree or next for a list.',l);
+ nodeTypes.set(id,isTree?'tree':'list')
+}
+
+const basic='void auto bool char int long short double float string signed unsigned'.split(' ');
+const containers='vector queue stack deque pair set multiset map unordered_map unordered_set priority_queue array greater less'.split(' ');
+const base=t=>t.split('<')[0], A=t=>{let p=t.indexOf('<');if(p<0)return [];let list=[],depth=0,s='';for(let c of t.slice(p+1,-1)){if(c===','&&!depth){list.push(s);s='';continue}if(c==='<')depth++;if(c==='>')depth--;s+=c}return list.concat(s)};
+const istype=t=>nodeTypes.has(t)||aliases.has(t)||basic.includes(t)||containers.includes(t)||t==='const'||t==='static';
+function error(message,line=where){throw Object.assign(new Error(message),{line})}
+function lex(){
+ if(source.length>60000||input.length>30000)error('Use a shorter program and a small dry-run input.');
+ let ln=1;
+ const re=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|[A-Za-z_]\w*|(?:0[xX][a-fA-F0-9]+|\d+\.?\d*(?:[eE][+-]?\d+)?)[uUlLfF]*|>>=|<<=|::|->|\+\+|--|&&|\|\||[!<>=+*\/%&|^-]=|>>|<<|./g;
+ for(let [v] of source.matchAll(re)){
+ const l=ln;ln+=v.split('\n').length-1;
+ if(/^\s|^\/\/|^\/\*/.test(v))continue;
+ if(v[0]==='#'){if(!/^#\s*(include|pragma once)\b/.test(v))error('Expand preprocessor macros before tracing.',l);continue}
+ if(v==='::'&&tok.at(-1)?.v==='std'){tok.pop();continue}
+ tok.push({v,l})
+ }
+ tok.push({v:'<end>',l:ln});
+}
+const t=(i=0)=>tok[pos+i]?.v||'<end>',line=()=>tok[pos]?.l||1,done=()=>t()==='<end>';
+function take(s){if(s&&t()!==s)error('Expected '+s+' but found '+t()+'. Check syntax or simplify this construct.',line());if(done())error('Unexpected end of program.',line());return tok[pos++].v}
+const eat=s=>t()===s&&(pos++,true);
+function name(){if(!/^[a-zA-Z_]\w*$/.test(t()))error('Expected a name, found '+t()+'.',line());return take()}
+function type(){
+ while(eat('const')||eat('static')||eat('inline')){}
+ if(t()==='struct'&&nodeTypes.has(t(1)))take();
+ if(!istype(t()))error('Unsupported type '+t()+'.',line());
+ let b=take();if(aliases.has(b))b=aliases.get(b);
+ if(['unsigned','signed','long','short'].includes(b))while(['long','int','double'].includes(t()))b+=' '+take();
+ if(containers.includes(b)&&eat('<')){
+ let args=[];do{args.push(/^\d+$/.test(t())?take():type())}while(eat(','));
+ if(t()==='>>')tok[pos].v='>';else take('>');
+ b+='<'+args.join(',')+'>';
+ }
+ if((nodeTypes.has(b)||b==='auto')&&eat('*')&&b!=='auto')b+='*';
+ eat('const');return b
+}
+const prec={'=':1,'+=':1,'-=':1,'*=':1,'/=':1,'%=':1,'|=':1,'&=':1,'^=':1,'<<=':1,'>>=':1,'?':2,'||':3,'&&':4,'|':5,'^':6,'&':7,'==':8,'!=':8,'<':9,'>':9,'<=':9,'>=':9,'<<':10,'>>':10,'+':11,'-':11,'*':12,'/':12,'%':12};
+function args(end){let arr=[];if(!eat(end)){do{if(t()===end)break;arr.push(expr())}while(eat(','));take(end)}return arr}
+function expr(min=1){
+ let l=line(),start=pos,v=t(),e;
+ if(eat('new')){
+ let ty=type();if(!nodeTypes.has(ty))error('Only new TreeNode, ListNode and Node are supported.',l);
+ e={k:'new',ty,args:eat('(')?args(')'):eat('{')?args('}'):[]}
+ }else if(eat('(')){
+ if(istype(t())&&t(1)===')'){const ty=type();take(')');e={k:'ctor',ty,args:[expr(13)]}}
+ else{e=expr();take(')')}
+ }else if(eat('{'))e={k:'list',args:args('}')};
+ else if(['+','-','!','~','++','--','*','&'].includes(v)){take();e={k:'un',op:v,b:expr(13)}}
+ else if(/^["'0-9]/.test(v)||['true','false','nullptr'].includes(v))e={k:'lit',v:take()};
+ else if(istype(v)&&v!=='auto'&&t(1)!=='::'){
+ const ty=type();if(eat('('))e={k:'ctor',ty,args:args(')')};else if(eat('{'))e={k:'ctor',ty,args:[{k:'list',args:args('}'),l}]};else error('A constructor or cast was expected.',l)
+ }else{let id=name();while(eat('::'))id+='::'+name();e={k:'id',id}}
+ function mark(){e.l=l;e.text=tok.slice(start,pos).map(z=>z.v).join('');return e}
+ mark();
+ while(!done()){
+ const op=t(),ol=line();
+ if(eat('(')){e={k:'call',a:e,args:args(')')}}
+ else if(eat('[')){let b=expr();take(']');e={k:'index',a:e,b}}
+ else if(eat('.')||eat('->'))e={k:'member',a:e,id:name()};
+ else if(op==='++'||op==='--'){take();e={k:'post',op,b:e}}
+ else if(Object.hasOwn(prec,op)&&prec[op]>=min){
+ take();if(op==='?'){let yes=expr();take(':');e={k:'tern',a:e,yes,no:expr(1)}}else e={k:'bin',a:e,op,b:expr(prec[op]+(prec[op]===1?0:1)),ol}
+ }else break;
+ mark()
+ }
+ return e
+}
+function declaration(ty=type(),first=null){
+ const l=line(),items=[];
+ do{if(ptr(ty))eat('*');let ref=eat('&'),id=first|| (eat('[')?args(']').map(z=>z.id):name());first=null;
+ let dims=[];while(eat('[')){dims.push(t()===']'?null:expr());take(']')}
+ let init=null;if(eat('='))init=[expr()];else if(eat('('))init=args(')');else if(t()==='{')init=[expr()];
+ items.push({id,ref,dims,init});
+ }while(eat(','));
+ return {k:'decl',ty,items,l}
+}
+function sequence(){const l=line(),list=[];do{list.push(expr())}while(eat(','));return{k:'stmt',list,l}}
+function statement(){
+ const l=line();
+ if(eat('{')){const list=[];while(!eat('}'))list.push(statement());return{k:'block',list,l}}
+ if(eat(';'))return{k:'empty',l};
+ if(eat('if')){take('(');let test=expr();take(')');let yes=statement(),no=eat('else')?statement():null;return{k:'if',test,yes,no,l}}
+ if(eat('while')){take('(');let test=expr();take(')');return{k:'while',l,test,body:statement()}}
+ if(eat('for')){
+ take('(');let init=t()===';'?null:istype(t())?declaration():sequence();
+ if(eat(':')){const collection=expr();take(')');return{k:'range',l,init,collection,body:statement()}}
+ take(';');let test=t()===';'?null:expr();take(';');let inc=t()===')'?null:sequence();take(')');return{k:'for',init,test,inc,body:statement(),l}
+ }
+ if(eat('delete')){const value=expr();take(';');return {k:'delete',value,l}}
+ if(t()==='struct'&&nodeTypes.has(t(1)))take();
+ if(['return','break','continue'].includes(t())){let k=take(),value=k==='return'&&t()!==';'?expr():null;take(';');return{k,l,value}}
+ if(['switch','do','goto','try','throw','struct','class'].includes(t()))error('This version cannot trace '+t()+' statements.',l);
+ let s=istype(t())?declaration():sequence();take(';');return s
+}
+function parse(){
+ let globals=[];
+ while(!done()){
+ if(eat(';'))continue;
+ if(eat('using')){if(eat('namespace')){take('std');take(';')}else{let a=name();take('=');aliases.set(a,type());take(';')}continue}
+ if(eat('typedef')){let ty=type();aliases.set(name(),ty);take(';');continue}
+ if((t()==='struct'||t()==='class')&&nodeTypes.has(t(1))&&['{',';'].includes(t(2))){nodeDefinition();continue}
+ if(t()==='class')error('Use a standalone program or paste a Solution class without main().',line());
+ const l=line(),ty=type(),id=name();
+ if(t()==='('&&(istype(t(1))||t(1)===')')){
+ take('(');const params=[];if(!eat(')')){do{let pt=type();if(pt==='void'&&t()===')')break;let ref=eat('&'),key=name();while(eat('[')){if(t()!==']')expr();take(']');ref=true}params.push({ty:pt,ref,key})}while(eat(','));take(')')}
+ if(eat(';'))continue;
+ if(functions.has(id))error('Overloaded functions are not supported.',l);
+ functions.set(id,{id,l,ty,params,body:statement()})
+ }else{globals.push(declaration(ty,id));take(';')}
+ }
+ if(!functions.has('main'))error('Include a main() function that reads your input and calls your algorithm.',1);
+ return globals
+}
+const V=(t,a)=>({t,a}),I=a=>V('int',a),B=a=>V('bool',!!a),S=a=>V('string',a),none=()=>V('void',null);
+function count(n=1){if((allocated+=n)>500000)error('Value limit reached. Use a smaller example.')}
+function copy(v){count();if(!v)return none();return V(v.t,Array.isArray(v.a)?v.a.map(copy):v.a)}
+const isMap=v=>['map','unordered_map'].includes(base(v.t)),isSet=v=>['set','multiset','unordered_set'].includes(base(v.t));
+function init(v){if(v.a===undefined)error('Reading an uninitialized '+v.t+'. Initialize it first.');return v}
+function num(v){init(v);if(v.t==='char')return v.a.charCodeAt(0);if(typeof v.a==='boolean'||typeof v.a==='number')return +v.a;error('Expected a numeric value, got '+v.t+'.')}
+const truth=v=>num(v)!==0, float=v=>['float','double','long double'].includes(v.t);
+function str(v){if(isNode(v.t))return refText(v.a);if(v.a===undefined)return 'uninitialized';if(v.t==='bool')return v.a?'1':'0';if(v.t==='void')return '';if(v.t==='iter')return 'index '+v.a.i;if(Array.isArray(v.a))return (base(v.t)==='pair'?'(':'[')+v.a.map(str).join(', ')+(base(v.t)==='pair'?')':']');return String(v.a)}
+function small(v){const s=str(v);return s.length>54?s.slice(0,50)+'…':s}
+function scalar(ty,v){
+ if(ty==='auto')return copy(v);
+ if(ty==='string'){if(v.t!=='string')error('Expected a string.');return S(v.a)}
+ if(ty==='char')return V(ty,String.fromCharCode(num(v)));
+ if(ty==='bool')return B(truth(v));
+ if(ty==='void')return none();
+ let a=num(v);
+ if(!Number.isFinite(a))error('Non-finite result.');
+ if(!['float','double','long double'].includes(ty)){a=Math.trunc(a);if(!Number.isSafeInteger(a))error('Integer exceeds the simulator’s exact range.');if(ty.includes('unsigned')&&a<0)error('Unsigned wraparound is unsupported.')}
+ return V(ty,a)
+}
+function size(n){if(!Number.isInteger(n)||n<0||n>2000)error('Use lengths from 0 to 2000. Received '+n+'.');count(n);return n}
+function make(ty,vs=[],zero=false){
+ const b=base(ty),at=A(ty),v=vs[0];
+ if(ptr(ty))return pointer(ty,v,zero);
+ if(nodeTypes.has(ty))return createNode(ty,vs,true);
+ if(ty==='auto'){if(!v)error('auto requires an initializer.');return copy(v)}
+ if(b==='string'&&vs.length===2)return S(str(vs[1]).repeat(size(num(v))));
+ if(b==='string'&&!v)return S('');
+ if(!containers.includes(b)){
+ if(v?.t==='list')return make(ty,v.a,true);
+ return !v?V(ty,zero?(ty==='char'?'\0':0):undefined):scalar(ty,v)
+ }
+ if(v?.t===ty&&vs.length===1)return copy(v);
+ if(b==='pair'){let p=v?.t==='list'||base(v?.t||'')==='pair'?v.a:vs;return V(ty,[make(at[0],[p[0]],true),make(at[1],[p[1]],true)])}
+ if(b==='greater'||b==='less')return V(ty,[]);
+ if(v?.t==='iter'&&vs[1]?.t==='iter')return V(ty,range(vs).map(copy));
+ if(v?.t==='list'||(v&&Array.isArray(v.a))){
+ const res=V(ty,[]);
+ for(const el of v.a){if(isMap(res)){const p=make('pair<'+at[0]+','+at[1]+'>',[el]);res.a.push(p)}else if(isSet(res))insertSet(res,el);else res.a.push(make(at[0],[el]))}
+ if(b==='array')while(res.a.length<size(+at[1]))res.a.push(make(at[0],[],true));
+ return res
+ }
+ const n=b==='array'?size(+at[1]):v?size(num(v)):0;
+ if(n&&!['vector','array','deque'].includes(b))error('Unsupported constructor for '+ty);
+ return V(ty,Array.from({length:n},()=>{count();return make(at[0],vs.slice(1),true)}))
+}
+function assign(a,b){
+ if(a.t==='iter'&&b.t==='iter'){a.a=b.a;return a}
+ let v=make(a.t,[b]);return change(a,v)
+}
+function cmp(x,y){
+ if(Array.isArray(x.a)&&Array.isArray(y.a)){for(let i=0;i<Math.min(x.a.length,y.a.length);i++){const c=cmp(x.a[i],y.a[i]);if(c)return c}return x.a.length-y.a.length}
+ if(x.t==='iter'&&y.t==='iter')return x.a.i-y.a.i;
+ if(x.t==='string'||y.t==='string')return str(x)<str(y)?-1:str(x)>str(y)?1:0;
+ return num(x)-num(y)
+}
+function insertSet(a,v){if(base(a.t)!=='multiset'&&a.a.some(e=>!cmp(e,v)))return false;a.a.push(make(A(a.t)[0],[v]));if(base(a.t)!=='unordered_set')a.a.sort(cmp);return true}
+function entry(a,key,create){
+ let e=a.a.find(p=>!cmp(p.a[0],key));if(!e&&create){let [kt,vt]=A(a.t);e=V('pair<'+kt+','+vt+'>',[make(kt,[key]),make(vt,[],true)]);a.a.push(e);if(base(a.t)==='map')a.a.sort((p,q)=>cmp(p.a[0],q.a[0]))}return e
+}
+function index(a,b){
+ if(isMap(a))return entry(a,b,true).a[1];
+ const i=num(b);if(!(Array.isArray(a.a)||a.t==='string')||i<0||i>=a.a.length||!Number.isInteger(i))error('Index '+i+' is out of bounds for '+a.t+' of length '+(a.a?.length??0)+'.');
+ if(a.t==='string')return {t:'char',get a(){return a.a[i]},set a(c){a.a=a.a.slice(0,i)+c+a.a.slice(i+1)}};
+ return a.a[i]
+}
+function bin(op,a,b){
+ if(['==','!=','<','>','<=','>='].includes(op)){const c=cmp(a,b);return B({'==':c===0,'!=':c!==0,'<':c<0,'>':c>0,'<=':c<=0,'>=':c>=0}[op])}
+ if(isNode(a.t)||isNode(b.t))error('Pointer arithmetic is not supported.');
+ if(op==='+'&&(a.t==='string'||b.t==='string')){let s=str(a)+str(b);if(s.length>10000)error('String too long.');return S(s)}
+ if(a.t==='iter'&&['+','-'].includes(op)){if(b.t==='iter')return I(a.a.i-b.a.i);return V('iter',{v:a.a.v,i:a.a.i+(op==='+'?1:-1)*num(b)})}
+ const x=num(a),y=num(b),fp=float(a)||float(b);
+ if((op==='/'||op==='%')&&!y)error('Division by zero.');
+ const fn={'+':()=>x+y,'-':()=>x-y,'*':()=>x*y,'/':()=>fp?x/y:Math.trunc(x/y),'%':()=>x%y,'&':()=>x&y,'|':()=>x|y,'^':()=>x^y,'<<':()=>x<<y,'>>':()=>x>>y};
+ if(!Object.hasOwn(fn,op))error('Unsupported operator '+op);
+ if(['&','|','^','<<','>>'].includes(op)&&((x|0)!==x||(y|0)!==y||(['<<','>>'].includes(op)&&(y<0||y>31))))error('Only signed 32-bit bitwise operations are supported.');
+ const z=fn[op]();if(!fp&&!Number.isSafeInteger(z))error('Integer outside safe range.');return V(fp?'double':'int',z)
+}
+function range(vs){const [a,b]=vs;if(a?.t!=='iter'||b?.t!=='iter'||a.a.v!==b.a.v||a.a.i<0||b.a.i>a.a.v.a.length||a.a.i>b.a.i)error('Invalid iterator range.');const x=a.a.v.a.slice(a.a.i,b.a.i);return typeof x==='string'?[...x].map(c=>V('char',c)):x}
+function method(v,id,vs){
+ const a=v.a,b=base(v.t),at=A(v.t),x=vs[0];
+ if(!(Array.isArray(a)||v.t==='string'))error('Cannot call .'+id+' on '+v.t);
+ const keyIndex=()=>a.findIndex(e=>cmp(isMap(v)?e.a[0]:e,x)===0);
+ switch(id){
+ case 'size':case 'length':return I(a.length);
+ case 'empty':return B(!a.length);
+ case 'begin':case 'end':return V('iter',{v,i:id==='begin'?0:a.length});
+ case 'at':if(isMap(v)&&!entry(v,x,false))error('Missing key.');return index(v,x);
+ case 'front':return index(v,I(0));
+ case 'top':case 'back':return index(v,I(a.length-1));
+ case 'clear':v.a=v.t==='string'?'':[];return none();
+ case 'reserve':return none();
+ case 'push':case 'push_back':case 'push_front':case 'emplace':case 'emplace_back':
+ if(v.t==='string'){v.a+=str(x);return none()}
+ if(a.length>=2000)error('Container exceeds 2000 elements.');
+ a[id==='push_front'?'unshift':'push'](make(at[0],vs));
+ if(b==='priority_queue')a.sort((p,q)=>cmp(p,q)*(at[2]?.startsWith('greater')?-1:1));
+ return none();
+ case 'pop':case 'pop_back':case 'pop_front':
+ if(!a.length)error('Cannot pop an empty '+b+'.');
+ if(v.t==='string')v.a=a.slice(0,-1);else if(b==='queue'||id==='pop_front')a.shift();else a.pop();return none();
+ case 'assign':case 'resize':{
+ const n=size(num(x));if(v.t==='string')v.a=(id==='assign'?'':a.slice(0,n)).padEnd(n,vs[1]?str(vs[1]):'\0');
+ else{if(id==='assign')a.length=0;while(a.length<n)a.push(make(at[0],vs.slice(1),true));a.length=n}return none()}
+ case 'insert':if(isSet(v)){const ok=insertSet(v,x);return V('pair<int,bool>',[I(keyIndex()),B(ok)])}break;
+ case 'count':return I(a.filter(e=>!cmp(isMap(v)?e.a[0]:e,x)).length);
+ case 'contains':return B(keyIndex()>=0);
+ case 'find':{if(v.t==='string')return I(a.indexOf(str(x),vs[1]?num(vs[1]):0));const i=keyIndex();return V('iter',{v,i:i<0?a.length:i})}
+ case 'erase':{if(x.t==='iter'){const i=x.a.i;a.splice(i,vs[1]?vs[1].a.i-i:1);return V('iter',{v,i})}
+ if(isSet(v)||isMap(v)){v.a=a.filter(e=>cmp(isMap(v)?e.a[0]:e,x)!==0);return I(a.length-v.a.length)}break}
+ case 'substr':return S(a.substr(num(x),vs[1]?num(vs[1]):undefined));
+ }
+ error('Unsupported .'+id+'() on '+v.t+'.')
+}
+function library(id,vs){
+ const [a,b,c]=vs;
+ if(id==='traceBuild'){if(!a||!b||a.t!=='string'||b.t!=='string'||!ptr(a.a))error('Invalid node input.');return newFromInput(a.a,b.a)}
+ if(id==='traceFind')return findNode(a,num(b));
+ if(id==='tracePrint'){printResult=true;out+=nodeOutput(a);if(isNode(a.t))focusID=a.a;return none()}
+ if(['ios::sync_with_stdio','ios_base::sync_with_stdio','cin.tie','cout.tie'].includes(id))return none();
+ if(id==='make_pair')return V('pair<'+a.t+','+b.t+'>',[copy(a),copy(b)]);
+ if(id==='size')return I(a.a.length);
+ if(id==='min'||id==='max'){let items=a.t==='list'?a.a:[a,b];return copy(items.reduce((p,q)=>(id==='min'?cmp(p,q)<=0:cmp(p,q)>=0)?p:q))}
+ if(id==='swap'){const tmp=copy(a);assign(a,b);assign(b,tmp);return none()}
+ if(id==='to_string')return S(str(a));
+ if(id==='stoi'||id==='stoll')return I(parseInt(str(a)));
+ if(id==='abs')return V(a.t,Math.abs(num(a)));
+ if(['sqrt','pow','floor','ceil','round','log2'].includes(id))return V('double',Math[id](...vs.map(num)));
+ if(['sort','reverse','fill','max_element','min_element','count','find','accumulate','lower_bound','upper_bound','iota','binary_search'].includes(id)){
+ const part=range(vs),v=a.a.v,first=a.a.i,iter=i=>V('iter',{v,i:first+i});
+ if(id==='sort'||id==='reverse'){
+ if(id==='reverse')part.reverse();else part.sort((p,q)=>cmp(p,q)*(c?.t?.startsWith('greater')?-1:1));
+ if(v.t==='string')v.a=v.a.slice(0,first)+part.map(str).join('')+v.a.slice(b.a.i);else v.a.splice(first,part.length,...part);
+ return none()
+ }
+ if(id==='fill'||id==='iota'){part.forEach((el,i)=>assign(el,id==='fill'?c:I(num(c)+i)));return none()}
+ if(id==='accumulate')return part.reduce((p,q)=>bin('+',p,q),c);
+ if(id==='count')return I(part.filter(p=>!cmp(p,c)).length);
+ if(id==='max_element'||id==='min_element'){let i=0;for(let j=1;j<part.length;j++)if(cmp(part[j],part[i])*(id==='min_element'?-1:1)>0)i=j;return iter(i)}
+ let i=part.findIndex(e=>id==='upper_bound'?cmp(e,c)>0:id==='lower_bound'?cmp(e,c)>=0:!cmp(e,c));
+ if(id==='binary_search')return B(i>=0);return iter(i===-1?part.length:i)
+ }
+ error('Unsupported function '+id+'(). Add a simple C++ implementation or use a supported operation.')
+}
+function scope(){return frames.length?frames.at(-1).scopes.at(-1):global}
+function lookup(id){
+ const stack=frames.at(-1)?.scopes||[];
+ for(let i=stack.length-1;i>=0;i--)if(stack[i].has(id))return stack[i].get(id);
+ if(global.has(id))return global.get(id);
+ if(['cout','cin','cerr'].includes(id))return V(id,id);
+ if(id==='NULL')return I(0);
+ if(id==='endl')return V('char','\n');
+ const constants=new Map([['INT_MAX',2147483647],['INT_MIN',-2147483648],['string::npos',-1]]);
+ if(constants.has(id))return I(constants.get(id));
+ error('Unknown variable '+id+'. Check its scope and the supported C++ features.')
+}
+function plain(v){
+ if(isNode(v.t))return refText(v.a);
+ if(v.a===undefined)return '—';
+ if(v.t==='iter')return 'index '+v.a.i;
+ if(Array.isArray(v.a))return v.a.map(plain);
+ return v.a
+}
+// Keep identity and declaration hints across calls without modifying C++ values.
+const graphIDs=new WeakMap(),offsetVectors=new WeakSet(),queueValues=new WeakSet();
+// Remember the sentinel even after the last -1 becomes component ID 0.
+const minusOneUnseen=new WeakSet();
+let nextGraphID=0;
+function hintOffset(v,expr){
+ if(!v.t.startsWith('vector<vector<'))return;
+ if(/^(?:\w+\+1|1\+\w+)$/.test(expr?.text||'')&&expr.k==='bin'&&(expr.a.k==='id'||expr.b.k==='id'))offsetVectors.add(v);
+ else offsetVectors.delete(v)
+}
+function variableState(name,v){
+ const item={name,t:v.t,a:plain(v)};
+ if(queueValues.has(v))item.fromQueue=true;
+ if(/^(visited|vis|seen|component|comp|group)$/i.test(name)&&v.t.startsWith('vector<')&&item.a.length){
+  if(item.a.every(x=>x===-1))minusOneUnseen.add(v);
+  if(minusOneUnseen.has(v))item.minusOneUnseen=true
+ }
+ if(/^(?:adj|graph|g|adj_?list|adjacency_?list)$/i.test(name)&&Array.isArray(v.a)){
+  if(!graphIDs.has(v))graphIDs.set(v,++nextGraphID);
+  item.gid=graphIDs.get(v);
+  if(offsetVectors.has(v))item.offset=true
+ }
+ return item
+}
+function snap(l,why,kind='line'){
+ if(history.length>=6000)error('Reached 6,000 steps. Use a smaller test case or check for an infinite loop.',l);
+ const vars=new Map(global);
+ for(const sc of frames.at(-1)?.scopes||[])for(const [k,v] of sc)vars.set(k,v);
+ let state={l,why,kind,out,cursor,access,vars:[...vars].map(([name,v])=>variableState(name,v)),stack:frames.map(f=>f.title)};
+ captureHeap(state,vars);
+ total+=JSON.stringify(state).length;if(total>13500000)error('Trace storage limit reached. Use smaller containers or fewer iterations.',l);
+ history.push(state);access=[]
+}
+function val(e){
+ if(++cycle>200000)error('Operation limit reached. Try a smaller input.');
+ where=e.l||where;
+ switch(e.k){
+ case 'id':return lookup(e.id);
+ case 'lit':{
+ let v=e.v;if(v==='true'||v==='false')return B(v==='true');if(v==='nullptr')return I(0);
+ if(/^['"]/.test(v)){let body=v.slice(1,-1).replace(/\\(.)/g,(_,c)=>({n:'\n',t:'\t',r:'\r',0:'\0'}[c]??c));return V(v[0]==="'"?'char':'string',body)}
+ const z=Number(v.replace(/[uUlL]+$/,''));if(!Number.isFinite(z)||Number.isInteger(z)&&!Number.isSafeInteger(z))error('Unsupported numeric literal '+v);
+ return V(/[.eE]/.test(v)&&!/^0x/i.test(v)?'double':'int',z)
+ }
+ case 'new':return createNode(e.ty,e.args.map(val));
+ case 'ctor':return make(e.ty,e.args.map(val),true);
+ case 'list':return V('list',e.args.map(val));
+ case 'index':{
+ const a=val(e.a),b=val(e.b);
+ let root=e;while(root.k==='index')root=root.a;
+ if(root.id){let prev=e.a.k==='index'?access.findLast(z=>z.src===e.a.text):null;access.push({name:root.id,idx:[...(prev?.idx||[]),plain(b)],src:e.text})}
+ return index(a,b)
+ }
+ case 'member':{let a=val(e.a);if(a.t==='iter')a=index(a.a.v,I(a.a.i));
+ if(isNode(a.t))return field(a,e.id);
+ if(!['first','second'].includes(e.id)||base(a.t)!=='pair')error('Only pair.first and pair.second are supported as fields.');
+ return a.a[e.id==='first'?0:1]}
+ case 'call':{
+ const m=e.a,id=m.id;
+ if(m.k==='member'&&!(m.a.k==='id'&&['cin','cout'].includes(m.a.id)&&id==='tie')){
+ let object=val(m.a);
+ if(id==='resize'||id==='assign')hintOffset(object,e.args[0]);
+ if(id==='assign'||id==='clear')minusOneUnseen.delete(object);
+ return method(object,id,e.args.map(val))
+ }
+ if(id==='getline'){
+ let s=val(e.args[1]),end=input.indexOf('\n',cursor);s.a=input.slice(cursor,end<0?undefined:end);cursor=end<0?input.length:end+1;return V('cin','cin')
+ }
+ const vs=e.args.map(val);
+ if(functions.has(id)){snap(e.l,'Call '+id+'('+vs.map(small).join(', ')+').','call');let res=invoke(functions.get(id),vs);where=e.l;return res}
+ return library(m.k==='member'?m.a.id+'.'+id:id,vs)
+ }
+ case 'post':case 'un':{
+ const a=val(e.b);if(e.op==='++'||e.op==='--'){const old=copy(a);assign(a,bin(e.op[0],a,I(1)));return e.k==='post'?old:a}
+ if(e.op==='&'&&nodeTypes.has(a.t))return V(a.t+'*',a.a);
+ if(e.op==='*'&&ptr(a.t)){deref(a);return V(nodeName(a.t),a.a)}
+ if(e.op==='*'&&a.t==='iter')return index(a.a.v,I(a.a.i));
+ if(e.op==='!')return B(!truth(a));
+ if(e.op==='~')return I(~num(a));
+ if(e.op==='-')return V(a.t,-num(a));if(e.op==='+')return a;
+ error('Only pointers to tree and list nodes are supported.')
+ }
+ case 'tern':return val(truth(val(e.a))?e.yes:e.no);
+ case 'bin':{
+ const op=e.op;
+ if(prec[op]===1){const b=copy(val(e.b)),a=val(e.a);return assign(a,op==='='?b:bin(op.slice(0,-1),a,b))}
+ const a=val(e.a);
+ if(op==='&&'||op==='||'){const ok=truth(a);if(op==='&&'&&!ok||op==='||'&&ok)return B(ok);return B(truth(val(e.b)))}
+ const b=val(e.b);
+ if(a.t==='cin'&&op==='>>'){
+ if(isNode(b.t))error('Read an integer value into a node field, not a pointer.');
+ while(cursor<input.length&&/\s/.test(input[cursor]))cursor++;
+ const match=input.slice(cursor).match(b.t==='char'?/^./:b.t==='string'?/^\S+/:float(b)?/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/:/^[+-]?\d+/);
+ if(!match)error('Input missing or invalid for '+e.b.text+'. Check the test case.');
+ let text=match[0];cursor+=text.length;
+ if(b.t==='char'||b.t==='string')b.a=text;else assign(b,I(Number(text)));return a
+ }
+ if((a.t==='cout'||a.t==='cerr')&&op==='<<'){init(b);if(Array.isArray(b.a))error('Print individual container elements.');out+=str(b);if(out.length>5000)error('Output limit reached.');return a}
+ return bin(op,a,b)
+ }
+ }
+ error('Unsupported expression.')
+}
+function declare(s,override){
+ for(const item of s.items){
+ const {id,ref,dims,init:initial}=item,vs=override?[override]:initial?.map(val)||[];
+ let value;
+ if(dims.length){
+ let d=dims.map(x=>x?size(num(val(x))):null);
+ function build(i,el){
+ if(i===d.length){count();return make(s.ty,el?[el]:[],!!initial||!frames.length)}
+ let n=d[i]??el?.a.length;if(n===undefined)error('Array size is missing.');
+ let arr=Array.from({length:size(n)},(_,j)=>build(i+1,el?.a[j]));return V('vector<'+(arr[0]?.t||s.ty)+'>',arr)
+ }
+ value=build(0,vs[0])
+ }else value=ref&&vs[0]?vs[0]:make(s.ty,vs,!frames.length);
+ if(!ref)hintOffset(value,dims[0]||initial?.[0]);
+ if(initial?.[0]?.a?.id==='front'&&Number.isInteger(value.a))queueValues.add(value);
+ if(Array.isArray(id)){if(value.a.length!==id.length)error('Structured binding size mismatch.');id.forEach((k,i)=>scope().set(k,value.a[i]))}
+ else scope().set(id,value)
+ }
+ snap(s.l,s.items.map(item=>Array.isArray(item.id)?item.id.join(', '):item.id+' = '+small(scope().get(item.id))).join('  ·  '),'declare')
+}
+function block(fn){const s=frames.at(-1).scopes;s.push(new Map());try{return fn()}finally{s.pop()}}
+function describe(e){
+ const prev=out.length,read=cursor;let obj,old;
+ if(e.k==='call'&&e.a.k==='member'&&e.a.a.k==='id'){obj=lookup(e.a.a.id);old=small(obj)}
+ let v=val(e);
+ if(out.length!==prev)return 'Print '+JSON.stringify(out.slice(prev))+'.';
+ if(cursor!==read)return 'Read '+JSON.stringify(input.slice(read,cursor).trim())+' from the test case.';
+ if(obj&&small(obj)!==old)return e.a.a.id+' changes from '+old+' to '+small(obj)+'.';
+ if(e.k==='post'||e.k==='un'&&['++','--'].includes(e.op))return e.text+' updates '+e.b.text+(e.b.k==='id'?' to '+small(lookup(e.b.id)):'')+'.';
+ if(e.k==='bin'&&prec[e.op]===1)return e.a.text+' is now '+small(v)+'.';
+ return e.text+(v.t!=='void'?' → '+small(v):'')+'.'
+}
+function test(e,l,kind){
+ if(!e){snap(l,'No stopping condition in this loop.',kind);return true}
+ function part(q){
+ if(q.k==='bin'&&['&&','||'].includes(q.op)){
+ const b=part(q.a);
+ if((q.op==='&&'&&!b)||(q.op==='||'&&b)){history.at(-1).why+=' Remaining check skipped by short-circuiting.';return b}
+ return part(q.b)
+ }
+ const b=truth(val(q));snap(q.l||l,q.text+' → '+b+'.',kind);return b
+ }
+ return part(e)
+}
+function run(s){
+ where=s.l;
+ switch(s.k){
+ case 'empty':return;
+ case 'block':return block(()=>{for(const child of s.list){let r=run(child);if(r)return r}});
+ case 'decl':declare(s);return;
+ case 'stmt':for(let e of s.list){let message=describe(e);snap(e.l,message)}return;
+ case 'if':{const yes=test(s.test,s.l,'check');if(yes)return block(()=>run(s.yes));if(s.no)return block(()=>run(s.no));return}
+ case 'delete':{
+ const p=val(s.value);if(!ptr(p.t))error('delete expects a node pointer.');
+ if(p.a){const n=deref(p);if(n.local)error('Cannot delete a local node.');n.dead=true;mutations.push({id:n.id,key:'delete',from:p.a,to:0})}
+ snap(s.l,'Delete '+s.value.text+'.','delete');return}
+ case 'return':{let value=s.value?copy(val(s.value)):none();snap(s.l,'Return '+small(value)+' from '+frames.at(-1).id+'.','return');return {k:'return',value}}
+ case 'continue':case 'break':snap(s.l,s.k==='break'?'Leave the nearest loop.':'Skip the rest of this iteration.');return{k:s.k};
+ case 'while':case 'for':return block(()=>{
+ if(s.init)run(s.init);
+ while(test(s.test,s.l,'loop')){
+ const res=block(()=>run(s.body));if(res?.k==='return')return res;if(res?.k==='break')break;if(s.inc)run(s.inc)
+ }});
+ case 'range':return block(()=>{
+ const obj=val(s.collection);if(!Array.isArray(obj.a)&&obj.t!=='string')error('Range loop requires a container.');
+ const n=obj.a.length;for(let i=0;i<n;i++){
+ const res=block(()=>{declare(s.init,obj.t==='string'?index(obj,I(i)):obj.a[i]);const event=history.at(-1);event.kind='loop';event.why+=' · element '+(i+1)+' of '+n+'.';return run(s.body)});
+ if(res?.k==='return')return res;if(res?.k==='break')break;if(obj.a.length!==n)error('The iterated container changed size.')
+ }snap(s.l,'End of range '+s.collection.text+'.','check')
+ })
+ }
+}
+function invoke(fn,vs){
+ if(frames.length>=60)error('Call depth exceeds 60. Check the base case.');
+ if(fn.params.length!==vs.length)error('Expected '+fn.params.length+' arguments to '+fn.id+'.');
+ let vars=new Map();
+ fn.params.forEach(({key,ty,ref},i)=>vars.set(key,ref?vs[i]:make(ty,[vs[i]])));
+ const title=fn.id+'('+vs.map(v=>Array.isArray(v.a)?'…':small(v)).join(', ')+')';
+ frames.push({scopes:[vars],title,id:fn.id});snap(fn.l,'Enter '+title+'.','enter');
+ const res=run(fn.body);if(fn.ty!=='void'&&fn.id!=='main'&&!res)error('Missing return value in '+fn.id+'.');
+ if(!res&&!(fn.id==='main'&&printResult)){
+  const last=history.at(-1);
+  if(fn.id==='main'&&last?.vars.some(v=>v.gid)&&last.stack.length===1){
+   // Keep the final graph snapshot even when main ends with an implicit return.
+   snap(fn.l,'Leave main. Last state before scope exit.','return');history.at(-1).vars=last.vars
+  }else snap(fn.l,'Leave '+fn.id+'.','return')
+ }
+ frames.pop();return fn.ty==='void'?none():make(fn.ty,[res?.value||I(0)])
+}
+let failure=null;
+try{
+ lex();let globals=parse();for(let s of globals)run(s);invoke(functions.get('main'),[])
+}catch(e){failure={line:e.line||where,message:e.message||String(e)}}
+return {history,failure}
+}
+
+</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const template='<!DOCTYPE html>\n'+document.documentElement.outerHTML;
+const examples=JSON.parse($('cases').textContent),saved=JSON.parse($('shared').textContent);
+let custom=saved,current=null,steps=[],pos=0,timer=null,task=null,sourceLines=[],start=0,err=null,highlight=null;
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;');
+const fmt=v=>Array.isArray(v)?'('+v.map(fmt).join(', ')+')':v===''?'""':String(v);
+const short=v=>{const text=fmt(v);return text.length>95?text.slice(0,92)+'…':text};
+const pack=v=>JSON.stringify(v).replaceAll('<','\\u003c').replaceAll('>','\\u003e').replaceAll('&','\\u0026');
+const compact=a=>Array.isArray(a)?a.slice(0,120):[];
+const token=/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/.*|\b(?:int|double|auto|char|long|bool|void|unsigned|const|if|else|break|continue|while|for|return|true|false|using|namespace|struct|class|new|delete|nullptr|TreeNode|ListNode|Node)\b|\b\w+(?=\s*\()|\b\d+\b)/g;
+function markup(s){return s.split(token).map((v,i)=>!(i%2)?esc(v):'<span class="'+(/^['"]/.test(v)?'tchar':v.startsWith('//')?'tcom':/^\d/.test(v)?'tnum':/^(if|else|return|int|auto|bool|double|long|unsigned|char|void|while|for|break|continue|true|false|namespace|using|const)$/.test(v)?'tkw':'tfn')+'">'+esc(v)+'</span>').join('')}
+function options(){
+ const groups=[['Core algorithms',v=>!v.nodes],['Binary trees & BSTs',v=>v.nodes&&!v.title.startsWith('List')],['Linked lists',v=>v.title.startsWith('List')]];
+ $('samples').innerHTML=groups.map(([name,match])=>'<optgroup label="'+esc(name)+'">'+examples.map((v,i)=>match(v)?'<option value="'+i+'">'+esc(v.title)+'</option>':'').join('')+'</optgroup>').join('')+(custom?'<option value="custom">My program</option>':'')
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='▶ Play'}
+function go(target){stop();pos=Math.max(0,Math.min(steps.length-1,target));render()}
+function jump(test){let i=steps.findIndex((e,i)=>i>pos&&test(e));go(i<0?steps.length-1:i)}
+function play(){
+ if(timer!==null){stop();return}
+ if(!steps.length)return;
+ if(pos===steps.length-1)go(0);
+ $('play').textContent='Ⅱ Pause';
+ timer=setInterval(()=>{if(pos+1>=steps.length){stop();return}pos++;render()},Number($('speed').value))
+}
+function example(key,n=0){
+ $('trees').classList.toggle('chosen',key!=='custom'&&examples[+key]?.nodes&&!examples[+key]?.title.startsWith('List'));
+ $('lists').classList.toggle('chosen',key!=='custom'&&examples[+key]?.title.startsWith('List'));
+ const customMode=key==='custom';
+ $('samples').value=key;
+ const group=customMode?null:examples[Number(key)];
+ $('tests').hidden=customMode;
+ if(!customMode){$('tests').innerHTML=group.tests.map((v,i)=>'<option value="'+i+'">'+esc(v[0])+'</option>').join('');$('tests').value=String(n)}
+ run(customMode?custom:{code:group.code,input:group.tests[n][1],start:group.start},false)
+}
+function warn(x){$('warning').hidden=!x;$('warning').textContent=x||''}
+function prepareNodes(job,source){
+ const outline=source.match(/\bclass\s+Solution\s*\{([\s\S]*)\}\s*;?\s*$/);
+ if(!outline)throw Error('Use a Solution class with a node method or supply main().');
+ let body=outline[1],hasPublic=/\bpublic\s*:/.test(body),visible=!hasPublic,buf='',depth=0,methods=[],start=0;
+ const clean=s=>s.replace(/\b(const|static|inline|virtual)\b/g,'').replace(/&/g,'').trim().replace(/\s*([<>*])\s*/g,'$1').replace(/\s+/g,' ');
+ const parameters=s=>{
+ if(!s.trim())return [];
+ let pieces=[],i=0,n=0;
+ for(let j=0;j<s.length;j++){
+ if(s[j]==='<')n++;if(s[j]==='>')n--;
+ if(s[j]===','&&!n){pieces.push(s.slice(i,j));i=j+1}
+ }
+ pieces.push(s.slice(i));
+ return pieces.map(p=>{let m=p.trim().match(/^(.+?)([a-zA-Z_]\w*)$/);
+ if(!m)throw Error('Give each method argument a type and name.');
+ return {type:clean(m[1]),name:m[2]}})
+ };
+ for(let i=0;i<body.length;i++){
+ const ch=body[i];
+ if(ch==='"'||ch==="'"){for(i++;i<body.length&&body[i]!==ch;i++)if(body[i]==='\\')i++;continue}
+ if(!depth&&ch===':'){
+ const access=body.slice(start,i).trim();if(['public','protected','private'].includes(access)){visible=access==='public';start=i+1;continue}
+ }
+ if(!depth&&ch===';'){buf+=body.slice(start,i+1)+'\n';start=i+1;continue}
+ if(ch==='{'){
+ if(!depth){
+ const h=body.slice(start,i).trim().match(/^(.+?)([A-Za-z_]\w*)\s*\(([^()]*)\)\s*(?:const)?$/s);
+ if(!h)throw Error('Use simple method signatures, no lambdas or nested classes.');
+ methods.push({name:h[2],params:parameters(h[3]),visible,result:clean(h[1])});
+ }
+ depth++
+ }else if(ch==='}'){
+ depth--;if(!depth){buf+=body.slice(start,i+1).replace(/\)\s*const\s*\{/,') {')+'\n';start=i+1}
+ }
+ }
+ const inputs=job.input.split('\n').map(x=>x.trim()).filter(Boolean);
+ const candidates=methods.filter(m=>m.visible&&m.params.length===inputs.length);
+ let method=candidates.find(x=>! /^(dfs|helper|solve|visit|traverse|height|backtrack|rec|recur|build|search|minValueNode|findMin|inorder|preorder|postorder)$/i.test(x.name))||candidates[0];
+ if(!method)throw Error('Provide one JSON argument per line. '+methods.filter(m=>m.visible).map(m=>m.name+' expects '+m.params.map(x=>x.name).join(', ')).join('. '));
+ const isPtr=t=>/^(TreeNode|ListNode|Node)\*$/.test(t);
+ function literal(t,v){
+ if(t.startsWith('vector<')&&Array.isArray(v))return '{'+v.map(k=>literal(t.slice(7,-1),k)).join(', ')+'}';
+ if(t==='string'&&typeof v==='string')return JSON.stringify(v);
+ if(t==='char'&&typeof v==='string'&&v.length===1)return "'"+v.replace(/['\\]/g,"\\$&")+"'";
+ if(t==='bool'&&typeof v==='boolean')return String(v);
+ if(['int','short','long','long long','float','double'].includes(t)&&typeof v==='number'&&Number.isFinite(v))return String(v);
+ throw Error('Expected JSON for '+t+'. Use arrays for tree and list pointers.');
+ }
+ let first=new Map();
+ const declarations=method.params.map(({type,name},i)=>{
+ let v;try{v=JSON.parse(inputs[i])}catch{throw Error('Invalid JSON for '+name+'. Use [1,2,null,3] for a tree or [1,2,3] for a list.')}
+ let code='';
+ if(isPtr(type)){
+ if(Number.isSafeInteger(v)&&first.has(type))code='traceFind('+first.get(type)+', '+v+')';
+ else{
+ const tree=type==='TreeNode*'||type==='Node*'&&(/\b(left|right)\b/.test(source)&&!/(?:->|\.)\s*next\b/.test(source));
+ const arr=Array.isArray(v)?v:v===null?[]:!tree?v?.values:null;
+ if(!Array.isArray(arr)||arr.some(z=>!Number.isSafeInteger(z)&&!(tree&&z===null)))throw Error('For '+name+' use '+(tree?'a level-order array, e.g. [3,9,20,null,null,15,7].':'an integer array, e.g. [1,2,3].'));
+ if(!tree&&v?.pos!=null&&(!Number.isInteger(v.pos)||v.pos< -1||v.pos>=arr.length))throw Error('Cycle position must be -1 or an existing zero-based index.');
+ if(!first.has(type))first.set(type,name);
+ code='traceBuild("'+type+'", '+JSON.stringify(JSON.stringify(v))+')'
+ }
+ }else code=literal(type,v);
+ return '    '+type+' '+name+' = '+code+';'
+ });
+ const call=method.name+'('+method.params.map(p=>p.name).join(', ')+')';
+ const invoke='    '+(method.result==='void'?'':'auto traceAnswer = ')+call+';';
+ const dest=method.result==='void'?method.params[0]?.name:'traceAnswer';
+ const driver='\n\n// Generated input and output helpers\nint main() {\n'+declarations.join('\n')+'\n'+invoke+'\n'+(dest?'    tracePrint('+dest+');\n':'')+'}';
+ return {...job,code:buf.trim()+driver,original:job.code,wrapped:true,linked:true,entry:method.name,start:invoke}
+}
+
+function prepare(job){
+ const code=job.code.replace(/\r/g,'');
+ if(!/\bclass\s+Solution\b/.test(code)||/\bmain\s*\(/.test(code))return {...job,code};
+ const source=code.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\/\/[^\n]*/g,'').replace(/std::/g,'');
+ if(/\b(?:TreeNode|ListNode|Node)\b/.test(source))return prepareNodes(job,source);
+ let m=source.match(/class\s+Solution\s*\{\s*(?:public\s*:\s*)?([\w<>\s]+?)\s+(\w+)\s*\(([^()]*)\)\s*(\{[\s\S]*\})\s*\}\s*;?\s*$/);
+ if(!m)throw Error('Use one public Solution method with a simple signature, or paste a standalone program with main().');
+ const clean=s=>s.replace(/\bconst\b|&/g,'').trim().replace(/\s*([<>])\s*/g,'$1').replace(/\s+/g,' ');
+ const result=clean(m[1]),method=m[2],params=m[3].trim()?m[3].split(',').map(s=>{
+ const p=s.trim().match(/^(.+?)([a-zA-Z_]\w*)$/);
+ if(!p)throw Error('Include the type and name of each parameter.');
+ return {type:clean(p[1]),name:p[2]}
+ }):[];
+ let inputs=job.input.trim()?job.input.trim().split(/\n/).filter(s=>s.trim()):[];
+ if(inputs.length!==params.length)throw Error('Provide one JSON value per line. Expected '+params.map(p=>p.name).join(', ')+'.');
+ function literal(t,value){
+ if(t.startsWith('vector<')&&Array.isArray(value))return '{'+value.map(x=>literal(t.slice(7,-1),x)).join(', ')+'}';
+ if(t==='string'&&typeof value==='string')return JSON.stringify(value);
+ if(t==='char'&&typeof value==='string'&&value.length===1)return "'"+value.replace(/['\\]/g,"\\$&")+"'";
+ if(t==='bool'&&typeof value==='boolean')return String(value);
+ if(['int','short','long','long long','float','double'].includes(t)&&typeof value==='number'&&Number.isFinite(value))return String(value);
+ throw Error('Expected '+t+'. Use JSON values such as 5, "abc", [1,2] or [[1,2],[3,4]].')
+ }
+ const declarations=params.map((p,i)=>{
+ let v;try{v=JSON.parse(inputs[i])}catch{throw Error('Invalid JSON for '+p.name+'. Use one value per line without variable names.')}
+ return '    '+p.type+' '+p.name+' = '+literal(p.type,v)+';'
+ });
+ const call=method+'('+params.map(p=>p.name).join(', ')+')';
+ const dest=result==='void'?params[0]?.name:'traceAnswer';
+ function print(t,id,depth=0){
+ const space='    '.repeat(depth+1);
+ if(!t?.startsWith('vector<'))return space+'cout << '+id+';';
+ const i='traceIndex'+depth;
+ return [space+'cout << "[";',space+'for (int '+i+' = 0; '+i+' < '+id+'.size(); ++'+i+') {',space+'    if ('+i+') cout << ", ";',print(t.slice(7,-1),id+'['+i+']',depth+1),space+'}',space+'cout << "]";'].join('\n')
+ }
+ const s=result+' '+method+'('+m[3]+') '+m[4]+'\n\n// Generated driver for your test case\nint main() {\n'+declarations.join('\n')+'\n    '+(result==='void'?'':'auto traceAnswer = ')+call+';\n'+(dest?print(result==='void'?params[0].type:result,dest):'')+'\n}';
+ return {...job,code:s,original:code,wrapped:true,start:'    '+(result==='void'?'':'auto traceAnswer = ')+call}
+}
+
+function run(job,editing){
+ try{job=prepare(job)}catch(e){if(editing)$('problem').textContent=e.message;else warn(e.message);return}
+ stop();if(task)task();
+ const text=$('engine').textContent+'\nself.onmessage=function(e){self.postMessage(traceCpp(e.data.code,e.data.input))}';
+ let worker,url,timeout;
+ const clean=()=>{clearTimeout(timeout);if(worker)worker.terminate();if(url)URL.revokeObjectURL(url);$('run').disabled=false;task=null};
+ task=clean;
+ function fail(message){clean();if(editing)$('problem').textContent=message;else warn(message)}
+ try{
+ url=URL.createObjectURL(new Blob([text],{type:'text/javascript'}));
+ worker=new Worker(url);
+ $('run').disabled=true;
+ if(editing)$('problem').textContent='Building your trace…';
+ else $('mode').textContent='Tracing…';
+ worker.onmessage=event=>{
+ const {history,failure}=event.data;
+ if(!history.length&&editing){fail('Line '+failure.line+' · '+failure.message);return}
+ clean();
+ if(editing){$('problem').textContent='';$('trees').classList.remove('chosen');$('lists').classList.remove('chosen');custom={code:job.original||job.code,input:job.input};$('editor').close();options();$('samples').value='custom';$('tests').hidden=true}
+ current=job;steps=history;err=failure;indexGraphs();
+ if(err&&steps.length){const last=steps.at(-1);steps.push({...last,l:err.line,kind:'stopped',why:err.message+' Last completed state shown.'})}
+ sourceLines=job.code.split('\n');highlight=null;
+ $('code').innerHTML=sourceLines.map((s,i)=>'<div class="line"><span title="Jump to this line" class="num" data-line="'+(i+1)+'">'+(i+1)+'</span><span>'+markup(s)+'</span></div>').join('');
+ $('code').scrollLeft=0;$('live').scrollTop=0;$('seek').max=Math.max(0,steps.length-1);
+ const first=job.start?sourceLines.findIndex(s=>s.includes(job.start))+1:0;
+ start=first?Math.max(0,steps.findIndex(e=>e.l===first)):0;
+ if(job.linked){let k=steps.findIndex(e=>e.kind==='enter'&&e.stack.length>1);if(k>=0)start=k}
+ $('direction').hidden=!steps.some(e=>e.vars.some(v=>v.name==='dx')&&e.vars.some(v=>v.name==='dy'));
+ $('node').hidden=!steps.some(e=>e.vars.some(v=>/^queue</.test(v.t)));
+ $('node').textContent=$('direction').hidden?'Next node':'Next cell';
+ $('link').hidden=!steps.some(e=>e.rewired);
+ $('visit').hidden=!steps.some(e=>e.nodes?.length);
+ $('jumpStart').hidden=!start;
+ $('inputLabel').textContent=job.wrapped?'Test case':'Remaining input';
+ $('call').hidden=$('ret').hidden=!steps.some(e=>e.kind==='call');
+ $('loop').hidden=!steps.some(e=>e.kind==='loop');
+ warn(err?'Trace stopped at line '+err.line+' · '+err.message:'');
+ pos=err?Math.max(0,steps.length-1):start;render();
+ };
+ worker.onerror=e=>{e.preventDefault();fail('Cannot start the simulator. Open the downloaded HTML in a recent desktop browser. '+(e.message||''))};
+ timeout=setTimeout(()=>fail('Time limit reached. Try a smaller example or check for an infinite loop.'),6500);
+ worker.postMessage(job)
+ }catch(e){fail('Unable to start a local worker. '+e.message)}
+}
+// A graph's vertex set is independent of its edges. A vector declares a row for
+// every vertex, including isolated ones. Map rows can be absent even for a sink.
+const graphTypes=/^(?:vector<vector<(?:int|long|long long|unsigned int)>>|(?:unordered_)?map<(?:int|long|long long),vector<(?:int|long|long long)>>)$/;
+const isGraph=v=>v.gid!==undefined&&graphTypes.test(v.t);
+const graphProfiles=new Map();
+let returnedGraph=null;
+function graphRows(v){
+ return v.t.startsWith('vector<')?v.a.map((row,i)=>[i,row]):v.a;
+}
+function indexGraphs(){
+ graphProfiles.clear();returnedGraph=null;
+ for(const e of steps){
+  for(const v of e.vars){
+   if(!isGraph(v))continue;
+   if(e.kind==='return'&&e.stack.length===2&&current.wrapped)returnedGraph=e;
+   let profile=graphProfiles.get(v.gid);
+   if(!profile){
+    profile={mode:'auto',direction:'auto',count:null,zero:false,one:false,lo:Infinity,hi:-Infinity};
+    graphProfiles.set(v.gid,profile)
+   }
+   const map=!v.t.startsWith('vector<');
+   const count=e.vars.find(x=>/^(?:n|V|numNodes|numVertices|numCourses|vertexCount|nodes|vertices)$/i.test(x.name)&&Number.isInteger(x.a)&&x.a>=0&&x.a<=2000)?.a;
+   if(profile.count==null&&count!=null)profile.count=count;
+   if(v.offset)profile.one=true;
+   const labels=id=>{if(Number.isSafeInteger(id)){profile.lo=Math.min(profile.lo,id);profile.hi=Math.max(profile.hi,id);if(id===0)profile.zero=true}};
+   for(const [id,row] of graphRows(v)){
+    if(map||row.length)labels(id);
+    for(const to of row)labels(to)
+   }
+   if(map&&count!=null){
+    const seen=e.vars.find(x=>/^(visited|vis|seen)$/i.test(x.name)&&x.t.startsWith('vector<'));
+    if(seen?.a.length===count+1)profile.one=true;
+   }
+   // Reuse positions after construction. Only the current snapshot supplies
+   // edges, labels, counts and traversal state to the drawing.
+   profile.last=v;
+  }
+ }
+}
+function graphData(v,profile){
+ const mapped=!v.t.startsWith('vector<'),raw=graphRows(v);
+ const count=profile.count,mode=profile.mode;
+ const autoOne=profile.one||(mapped&&count>0&&profile.hi===count);
+ const first=!profile.zero&&(mode==='one'||mode==='auto'&&autoOne)?1:0;
+ const rows=new Map();
+ const add=id=>{if(!rows.has(id))rows.set(id,[])};
+ // A sparse map with arbitrary labels has no implied continuous range.
+ if(mapped&&mode!=='keys'&&count!=null&&profile.lo>=first&&profile.hi<count+first){
+  for(let i=0;i<count;i++)add(i+first)
+ }
+ for(const [id,row] of raw){
+  if(!mapped&&id<first&&!row.length)continue;
+  rows.set(id,row);
+  for(const dest of row)if(Number.isSafeInteger(dest))add(dest)
+ }
+ const ids=[...rows.keys()].sort((a,b)=>a-b);
+ const neighbors=new Map(ids.map(id=>[id,new Set()]));
+ const pairs=new Map();let entries=0;
+ for(const [u,row] of rows)for(const w of row){
+  if(!neighbors.has(w))continue;
+  neighbors.get(u).add(w);neighbors.get(w).add(u);
+  const a=Math.min(u,w),b=Math.max(u,w),key=a+','+b;
+  if(!pairs.has(key))pairs.set(key,{a,b,ab:0,ba:0});
+  pairs.get(key)[u===a?'ab':'ba']++;entries++;
+ }
+ return {ids,rows,neighbors,pairs,entries,first,mapped}
+}
+function componentsOf(g){
+ const used=new Set(),groups=[];
+ for(const root of g.ids){
+  if(used.has(root))continue;
+  const group=[],stack=[root];
+  while(stack.length){
+   const id=stack.pop();if(used.has(id))continue;
+   used.add(id);group.push(id);
+   for(const next of [...g.neighbors.get(id)].reverse())if(!used.has(next))stack.push(next)
+  }
+  groups.push(group)
+ }
+ return groups.sort((a,b)=>b.length-a.length)
+}
+// Pack weak components separately. Singletons receive a full slot and can
+// never be hidden underneath a line between other vertices.
+function graphLayout(g){
+ const groups=componentsOf(g),xy=new Map(),boxes=[];
+ const r=Math.max(16,...g.ids.map(id=>String(id).length*3.9+5));
+ const loop=g.ids.some(id=>g.neighbors.get(id).has(id));
+ const unit=2*r+(loop?40:24);
+ const tiles=groups.map(ids=>{
+  const k=ids.length,cols=k<=2?k:Math.max(2,Math.ceil(k/Math.PI)),rows=k<=2?1:cols;
+  return {ids,cols,rows}
+ });
+ const area=tiles.reduce((n,t)=>n+t.rows*t.cols,0);
+ const cols=Math.max(...tiles.map(t=>t.cols),Math.ceil(Math.sqrt(area*1.55)));
+ const occupied=new Set();
+ let height=0,width=0;
+ for(const t of tiles){
+  let slot=0;
+  for(;;slot++){
+   if(slot%cols+t.cols>cols)continue;
+   let fits=true;
+   for(let j=0;j<t.rows&&fits;j++)for(let i=0;i<t.cols;i++)if(occupied.has(slot+j*cols+i)){fits=false;break}
+   if(fits)break
+  }
+  for(let j=0;j<t.rows;j++)for(let i=0;i<t.cols;i++)occupied.add(slot+j*cols+i);
+  const x=(slot%cols)*unit,y=Math.floor(slot/cols)*unit,w=t.cols*unit,h=t.rows*unit;
+  height=Math.max(height,y+h);width=Math.max(width,x+w);
+  const k=t.ids.length;
+  boxes.push({x,y,w,h,ids:t.ids});
+  t.ids.forEach((id,i)=>{
+   const theta=2*Math.PI*i/k-(k===4?3*Math.PI/4:Math.PI/2);
+   const radius=k===4?unit/Math.sqrt(2):(w-unit)/2;
+   xy.set(id,k<3?[x+unit*(i+.5),y+h/2]:[x+w/2+radius*Math.cos(theta),y+h/2+radius*Math.sin(theta)])
+  })
+ }
+ // Center short rows of isolated vertices in the remaining space.
+ for(const b of boxes){
+  if(b.ids.length!==1)continue;
+  const right=boxes.filter(t=>t.x>b.x&&t.y<b.y+b.h&&t.y+t.h>b.y);
+  const above=boxes.filter(t=>t.x===b.x&&t.y+t.h===b.y&&t.ids.length>1);
+  if(!right.length&&above.length&&above[0].w>b.w){
+   const extra=above[0].w-b.w;b.w+=extra;xy.get(b.ids[0])[0]+=extra/2
+  }
+ }
+ return {width:width+8,height:height+8,xy,boxes,r}
+}
+function sceneFor(g,profile){
+ const key=[profile.mode,...g.ids].join(',');
+ // When edges are removed, never use a layout that places a retained edge
+ // across another component. Refresh from the snapshot instead.
+ const finalRows=profile.finalRows??=new Map(graphRows(profile.last));
+ if([...g.neighbors].some(([id,set])=>[...set].some(to=>!finalRows.get(id)?.includes(to)&&!finalRows.get(to)?.includes(id)))){
+  return graphLayout(g)
+ }
+ if(profile.layoutKey!==key){
+  const last=graphData(profile.last,profile);
+  const stable=last.ids.length===g.ids.length&&g.ids.every((id,i)=>last.ids[i]===id)&&last.entries<=800;
+  profile.layout=graphLayout(stable?last:g);profile.layoutKey=key;
+ }
+ return profile.layout
+}
+function graphSVG(v,g,profile,all,e){
+ const {width,height,xy,boxes,r}=sceneFor(g,profile);
+ const current=[...e.vars.filter(x=>x.fromQueue).map(x=>x.a),all.curr,all.current,all.cur,all.u,all.node,all.vertex].find(id=>xy.has(id));
+ const check=all.v??all.neighbor??all.neighbour??all.nextNode;
+ const q=e.vars.find(x=>/^queue<(int|long|long long)>$/.test(x.t));
+ const queued=new Set(q?.a);
+ const status=e.vars.find(x=>/^(visited|vis|seen)$/i.test(x.name)&&Array.isArray(x.a))||
+  e.vars.find(x=>/^(component|comp|group)$/i.test(x.name)&&Array.isArray(x.a));
+ const seen=status?.a,sentinel=status?.minusOneUnseen;
+ const mark=Array.isArray(seen)&&Array.isArray(seen[0])?new Map(seen):null;
+ const isSeen=id=>{const x=mark?mark.get(id):seen?.[id];return sentinel?Number.isInteger(x)&&x>=0:x===true||typeof x==='number'&&x>0};
+ const arrow='arrow'+v.gid;
+ let paths='',labels='',nodes='',back='';
+ if(boxes.length>1)for(const b of boxes){
+  // Only enclose nodes that are already connected in this frame.
+  if(b.ids.length<2||b.ids.some(id=>!g.neighbors.get(id).size))continue;
+  const local=new Set([b.ids[0]]);
+  for(const id of local)for(const n of g.neighbors.get(id))local.add(n);
+  if(local.size===b.ids.length&&b.ids.every(id=>local.has(id)))
+   back+='<rect x="'+(b.x+2)+'" y="'+(b.y+2)+'" width="'+(b.w-4)+'" height="'+(b.h-4)+'" rx="14" fill="var(--soft)" stroke="var(--line)"/>'
+ }
+ const edge=(from,to,arrowed,bend,num)=>{
+  const [x,y]=xy.get(from),[a,b]=xy.get(to),dx=a-x,dy=b-y;
+  const len=Math.hypot(dx,dy)||1,ux=dx/len,uy=dy/len;
+  const active=(current===from&&check===to)||(!arrowed&&current===to&&check===from);
+  const pad=r+2,cx=(x+a)/2-uy*bend,cy=(y+b)/2+ux*bend;
+  const scale=pad/Math.hypot(len/2,bend);
+  const path=from===to?
+    'M'+(x-r*.72)+' '+(y-r*.72)+' C'+(x-r*1.7)+' '+(y-r-27)+' '+(x+r*1.7)+' '+(y-r-27)+' '+(x+r*.72)+' '+(y-r*.72):
+    'M'+(x+(cx-x)*scale)+' '+(y+(cy-y)*scale)+' Q'+cx+' '+cy+' '+(a+(cx-a)*scale)+' '+(b+(cy-b)*scale);
+  paths+='<path data-edge="'+from+','+to+'" d="'+path+'" fill="none" stroke="'+(active?'#df9417':'#8398ac')+'" stroke-width="'+(active?2.6:1.8)+'"'+(arrowed?' marker-end="url(#'+arrow+')"':'')+'><title>'+from+(arrowed?' → ':' — ')+to+(num>1?' × '+num:'')+'</title></path>';
+  if(num>1)labels+='<text class="edgeCount" text-anchor="middle" x="'+(from===to?x+r:cx)+'" y="'+(from===to?y-r-7:cy-3)+'">×'+num+'</text>'
+ };
+ for(const {a,b,ab,ba} of g.pairs.values()){
+  const directed=profile.direction==='directed';
+  if(a===b){edge(a,b,directed,0,ab);continue}
+  if(!directed&&ab===ba){edge(a,b,false,0,ab);continue}
+  const bend=ab&&ba?18:0;
+  if(ab)edge(a,b,true,bend,ab);
+  if(ba)edge(b,a,true,bend,ba)
+ }
+ for(const id of g.ids){
+  const [x,y]=xy.get(id),isolated=g.neighbors.get(id).size===0;
+  const state=all.cursed?.[id]?'blocked':current===id?'active':queued.has(id)?'queued':isSeen(id)?'visited':'idle';
+  const fill={active:'#215adc',queued:'#7253bb',blocked:'#b3394b',visited:'#087761',idle:'#5e6f89'}[state];
+  const title='Node '+id+(isolated?' · isolated':'')+' · '+(state==='active'?'current':state==='idle'?'unvisited':state);
+  nodes+='<g data-node="'+id+'" data-state="'+state+'" data-isolated="'+isolated+'" transform="translate('+x+' '+y+')" role="img" aria-label="'+title+'"><title>'+title+'</title>';
+  if(isolated)nodes+='<circle r="'+(r+5)+'" fill="none" stroke="var(--muted)" stroke-dasharray="3 3" stroke-width="1.2"/>';
+  nodes+='<circle r="'+r+'" fill="'+fill+'" stroke="'+(check===id?'#ffb82e':'var(--paper)')+'" stroke-width="'+(check===id?3:1.5)+'"/><text y="4.5" fill="white" text-anchor="middle" font-family="var(--mono)" font-weight="600" font-size="13">'+id+'</text></g>'
+ }
+ const scale=Math.max(.85,Math.min(1.42,428/width,215/height));
+ return '<div class="graphScroll" data-gid="'+v.gid+'"><svg class="graph" viewBox="-4 -4 '+width+' '+height+'" style="width:'+Math.ceil(width*scale)+'px;min-width:'+Math.ceil(width*.82)+'px" role="group" aria-label="Adjacency graph, '+g.ids.length+' vertices"><defs><marker id="'+arrow+'" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" refX="7.5" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8Z" fill="#8398ac"/></marker></defs>'+back+paths+labels+nodes+'</svg></div>'+
+ '<div class="legend graphKey">'+[['#215adc','Current'],...(q?[['#7253bb','Queued']]:[]),['#087761','Visited'],...(all.cursed?[['#b3394b','Blocked']]:[])].map(([color,label])=>'<span><i style="--c:'+color+'"></i>'+label+'</span>').join('')+(g.ids.some(id=>!g.neighbors.get(id).size)?'<span><i class="iso"></i>Isolated</span>':'')+'</div>'
+}
+function graphCard(v,all,e,atReturn=false){
+ const profile=graphProfiles.get(v.gid),g=graphData(v,profile);
+ const total=g.ids.length,isolated=g.ids.filter(id=>!g.neighbors.get(id).size).length;
+ const small=total>0&&total<=120&&g.entries<=800;
+ const pick=(field,title,selected,choices)=>'<select data-graph="'+v.gid+'" data-field="'+field+'" aria-label="'+title+'" title="'+title+'">'+choices.map(([value,txt])=>'<option value="'+value+'"'+(selected===value?' selected':'')+'>'+txt+'</option>').join('')+'</select>';
+ const tools='<div class="graphTools">'+pick('mode','Vertex indexing',profile.mode,[['auto','Auto index'],['zero','0-based'],['one','1-based'],...(g.mapped?[['keys','Keys only']]:[])])+
+ pick('direction','Edge display',profile.direction,[['auto','Auto edges'],['directed','Directed']])+'</div>';
+ const list='<div class="graphRows" data-gid="'+v.gid+'">'+g.ids.map(id=>{
+  const ns=g.rows.get(id);
+  return '<div class="graphRow" data-row="'+id+'"><b>'+id+' →</b><span>'+esc(ns.length?ns.join(', '):g.neighbors.get(id).size?'∅':'∅ · isolated')+'</span></div>'
+ }).join('')+'</div>';
+ const info=total+(total===1?' vertex':' vertices')+' · '+isolated+' isolated';
+ const controls='<div class="graphFoot">'+tools+'</div>';
+ const body=!total?'<small>Empty graph</small>':small?graphSVG(v,g,profile,all,e):'<small>Showing all adjacency rows. Diagrams support up to 120 vertices and 800 adjacency entries.</small>';
+ const warning=profile.mode==='one'&&profile.zero?'<small>Vertex 0 occurs in the graph and stays visible.</small>':'';
+ const rows=small?'<details data-id="graph'+v.gid+'"><summary>Adjacency list</summary>'+list+'</details>':list;
+ return box(v.name+(atReturn?' · at return':''),info,body+'<div class="graphOptions">'+rows+controls+'</div>'+warning)
+}
+$('live').addEventListener('change',event=>{
+ const select=event.target,profile=graphProfiles.get(+select.dataset.graph);
+ if(!profile||!['mode','direction'].includes(select.dataset.field))return;
+ stop();profile[select.dataset.field]=select.value;render()
+});
+function box(name,sub,body){return '<section class="box"><h3>'+esc(name)+'<small>'+esc(sub)+'</small></h3>'+body+'</section>'}
+function displayVar(v,all,old,e){
+ const {name,t,a}=v,arr=typeof a==='string'?[...a]:a,previous=old[name],hits=e.access.filter(p=>p.name===name).map(p=>p.idx);
+ const isGrid=/^(grid|maze|board|mat|matrix)$/i.test(name);
+ const matrix=arr.some(Array.isArray)&&arr.every(Array.isArray)&&!t.includes('pair<')&&!/^(map|unordered_map)/.test(t);
+ if(isGraph(v))return graphCard(v,all,e);
+ if((matrix||isGrid&&arr.every(r=>typeof r==='string'))&&arr.length){
+ const nr=Math.min(35,arr.length),nc=Math.min(35,Math.max(0,...arr.map(r=>r.length)));
+ const sz=Math.max(24,Math.min(40,Math.floor(205/Math.max(nr,nc))));
+ if(nc){
+ let m='<div class="matrix" style="--sz:'+sz+'px;grid-template-columns:18px repeat('+nc+',minmax('+sz+'px,max-content))"><div></div>';
+ for(let j=0;j<nc;j++)m+='<div class="axis">'+j+'</div>';
+ for(let i=0;i<nr;i++){m+='<div class="axis">'+i+'</div>';
+ for(let j=0;j<nc;j++){
+ const cell=arr[i]?.[j],classes=['v'];
+ if(cell==='#')classes.push('wall');
+ else if(isGrid&&all.visited?.[i]?.[j]||/^(visited|vis)$/.test(name)&&cell)classes.push('seen');
+ if(isGrid&&Number(all.x)===i&&Number(all.y)===j)classes.push('current');
+ if(isGrid&&Number(all.nx)===i&&Number(all.ny)===j)classes.push('check');
+ if(hits.some(x=>x[0]===i&&x[1]===j))classes.push('read');
+ if(previous&&previous[i]?.[j]!==cell)classes.push('changed');
+ m+='<span class="'+classes.join(' ')+'" title="('+i+', '+j+')">'+esc(cell===undefined?'':typeof cell==='boolean'?+cell:short(cell))+'</span>'
+ }}
+ m+='</div>';
+ if(nr<arr.length||arr.some(r=>r.length>nc))m+='<small>Showing the first '+nr+' × '+nc+' cells.</small>';
+ if(isGrid)m+='<div class="legend"><span><i style="--c:#215adc"></i>Current</span><span><i style="--c:#e99313"></i>Checking</span><span><i style="--c:#3ab48e"></i>Visited</span><span><i style="--c:#485a72"></i>Wall</span></div>';
+ return box(name,arr.length+' rows × '+Math.max(...arr.map(r=>r.length))+' columns',m)
+ }}
+ const isMap=/^(unordered_)?map</.test(t),isQueue=t.startsWith('queue<'),isStack=t.startsWith('stack<')||t.startsWith('priority_queue<');
+ const pointers=['low','high','mid','left','right','l','r','i','j','start','end'];
+ let html='<div class="cells">';
+ let limit=120,offset=arr.length>limit?Math.max(0,Math.min(arr.length-limit,(isStack?arr.length:(hits.at(-1)?.[0]||0))-60)):0;
+ let focus=hits.at(-1)?.[0];
+ if(!Number.isFinite(offset))offset=0;
+ if(offset)html+='<small>…</small>';
+ for(let i=offset;i<Math.min(arr.length,offset+limit);i++){
+ let text=arr[i],tag=String(i),cls='v',tail='';
+ if(isMap){tag=short(text[0]);text=text[1]}
+ else if(isQueue){tag=i===0?'front':i===arr.length-1?'rear':'';const lim=typeof all.levelSize==='number'?all.levelSize-(/\.pop\(/.test(sourceLines[e.l-1])?1:0):arr.length;cls+=i>=lim?' pending':' seen'}
+ else if(isStack){tag=i===arr.length-1?'top':'';if(tag)cls+=' current'}
+ else if(t.startsWith('pair<'))tag=i?'second':'first';
+ else if(!Array.isArray(text)){
+ tail=pointers.filter(p=>all[p]===i).join(' ');
+ if(/^(visited|vis|seen)$/i.test(name)&&(v.minusOneUnseen?Number.isInteger(text)&&text>=0:text))cls+=' seen';
+ if(all.low<=i&&i<=all.high||all.left<=i&&i<=all.right)cls+=' seen';
+ if(i===all.mid)cls+=' current'
+ }
+ if(hits.some(x=>x[0]===(isMap?arr[i][0]:i)))cls+=' read';
+ if(previous&&JSON.stringify(previous[i])!==JSON.stringify(arr[i]))cls+=' changed';
+ html+='<div class="chunk"'+(i===focus?' data-focus="y"':'')+'><small>'+esc(tag)+'</small><div class="'+cls+'">'+esc(typeof text==='boolean'?+text:short(text))+'</div>'+(tail?'<small>'+esc(tail)+'</small>':'')+'</div>'
+ }
+ if(!arr.length)html+='<small>Empty</small>';if(offset+limit<arr.length)html+='<small>…</small>';
+ return box(name,(isMap?'Key → value':isQueue?'Front → rear':t)+' · '+arr.length,html+'</div>')
+}
+// Small, identity-preserving node diagrams. All layout inputs come from a single immutable event.
+function nodeView(e,old){
+ if(!e.nodes)return '';
+ const pts=e.points||[],touched=new Set(e.reads.map(r=>r.id)),newLinks=e.changes.filter(c=>['left','right','next','prev'].includes(c.key));
+ const byID=new Map(e.nodes.map(n=>[n.id,n]));
+ const heading=p=>p.key==='traceAnswer'?'result':p.key;
+ const label=id=>id===undefined?'unset':!id?'null':byID.has(id)?'@'+id:'@'+id+' deleted';
+ let chips=pts.map(p=>'<span class="pointer'+(e.moved.includes(p.key)?' change':'')+(p.id&&p.id===e.active?' picked':'')+'">'+esc(heading(p))+' <b>→ '+esc(label(p.id))+'</b></span>').join('');
+ const types=new Set([...e.nodes.map(n=>n.kind),...pts.map(p=>p.type)]);
+ if(!types.size)return '';
+ let html='';
+ for(const kind of types){
+ const tree=kind==='tree',nodes=e.nodes.filter(n=>n.kind===kind);
+ const title=tree?'Binary tree':'Linked list';
+ if(!nodes.length){html+=box(title,'0 nodes','<div class="emptyStructure">∅ &nbsp; Empty '+(tree?'tree':'list')+'</div>');continue}
+ const keys=tree?['left','right']:['next'],childIDs=new Set();
+ for(const n of nodes)for(const k of keys)if(n[k]&&byID.has(n[k]))childIDs.add(n[k]);
+ let roots=nodes.filter(n=>!childIDs.has(n.id));
+ const pointOrder=pts.filter(p=>p.id).map(p=>p.id);
+ roots.sort((a,b)=>(pointOrder.includes(b.id)?1:0)-(pointOrder.includes(a.id)?1:0));
+ const xy=new Map(),extra=new Set();
+ let width=0,height=0;
+ if(tree){
+ let col=0;
+ function place(n,depth){
+ if(!n||xy.has(n.id))return null;
+ const p={x:0,y:29+depth*83};xy.set(n.id,p);
+ const left=place(byID.get(n.left),depth+1);
+ if(left===null&&n.right)col+=.6;
+ const right=place(byID.get(n.right),depth+1);
+ if(left!==null&&right!==null)p.x=(left+right)/2;
+ else if(left!==null){p.x=left+34;col+=.6}
+ else if(right!==null)p.x=right-34;
+ else{p.x=44+col*85;col++}
+ width=Math.max(width,p.x+44);height=Math.max(height,p.y+48);
+ return p.x
+ }
+ for(const n of roots.concat(nodes))if(!xy.has(n.id)){place(n,0);col+=.3}
+ }else{
+ let row=0;
+ for(let n of roots.concat(nodes)){
+ if(xy.has(n.id))continue;
+ let col=0;
+ while(n&&!xy.has(n.id)){
+ const x=46+col*94,y=56+row*134;xy.set(n.id,{x,y});col++;
+ width=Math.max(width,x+(n.next?55:90));height=Math.max(height,y+64);
+ if(n.next&&xy.has(n.next))extra.add(n.id);
+ n=byID.get(n.next)
+ }
+ row++
+ }
+ }
+ let shapes='',edges='',labels='';
+ const paint=(id,key)=>newLinks.some(a=>a.id===id&&a.key===key)?'#14ae82':e.reads.some(a=>a.id===id&&a.key===key)?'#d98c0b':'#8297ae';
+ const lineText=(x,y,s,size,clr,weight=500)=>'<text x="'+x+'" y="'+y+'" fill="'+clr+'" font-family="ui-monospace,Consolas,monospace" font-size="'+size+'" font-weight="'+weight+'" text-anchor="middle">'+esc(s)+'</text>';
+ const arrow=(x,y,angle,color)=>'<path d="M0 0 L-8 -4 L-8 4 Z" transform="translate('+x+' '+y+') rotate('+angle+')" fill="'+color+'"/>';
+ for(const n of nodes){
+ const {x,y}=xy.get(n.id);
+ for(const k of keys){
+ const q=xy.get(n[k]),color=paint(n.id,k);
+ if(!q){
+ if(!tree){
+ edges+='<path d="M'+(x+25)+' '+y+' h24" stroke="'+color+'" stroke-width="2"/>'+arrow(x+50,y,0,color);
+ labels+=lineText(x+69,y+4,n[k]?'×':'null',11,n[k]?'var(--red)':'var(--muted)')
+ }
+ continue
+ }
+ if(tree){
+ const rad=Math.atan2(q.y-y,q.x-x),tx=q.x-23*Math.cos(rad),ty=q.y-23*Math.sin(rad);
+ edges+='<path d="M'+x+' '+y+' L'+tx+' '+ty+'" stroke="'+color+'" stroke-width="2"/>'+arrow(tx,ty,rad*180/Math.PI,color);
+ if(q.y>y)labels+=lineText(x+(q.x-x)*.55+(k==='left'?-8:8),y+48,k==='left'?'L':'R',10,'var(--muted)',700)
+ }else if(extra.has(n.id)){
+ const b=y+53,tx=q.x,ty=q.y+18;
+ const path=n.id===n.next?'M'+(x+25)+' '+y+' C'+(x+59)+' '+y+' '+(x+53)+' '+b+' '+x+' '+b+' L'+x+' '+ty:
+ q.y===y?'M'+(x+17)+' '+(y+17)+' V'+b+' H'+(q.x-17)+' V'+ty:
+ 'M'+x+' '+(y-18)+' V'+(y-65)+' H'+tx+' V'+ty;
+ edges+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-dasharray="5 3" stroke-width="2"/>'+arrow(q.y===y&&n.id!==n.next?q.x-17:tx,ty,-90,color)
+ }else{
+ const dy=n.prev||q.prev?5:0;
+ edges+='<path d="M'+(x+25)+' '+(y-dy)+' H'+(q.x-25)+'" stroke="'+color+'" stroke-width="2"/>'+arrow(q.x-25,y-dy,0,color)
+ }
+ }
+ if(!tree&&n.prev&&xy.has(n.prev)){
+ const p=xy.get(n.prev),co=paint(n.id,'prev');
+ if(p.y===y&&p.x===x-94)edges+='<path d="M'+(x-25)+' '+(y+6)+' H'+(p.x+25)+'" stroke="'+co+'" stroke-width="1.8"/>'+arrow(p.x+25,y+6,180,co);
+ else labels+=lineText(x,y+47,'prev @'+n.prev,10,'var(--muted)')
+ }
+ const selected=n.id===e.active,edited=e.changes.some(z=>z.id===n.id&&z.key!=='new'),reading=touched.has(n.id);
+ const stroke=edited?'#10a778':reading?'#e49e27':selected?'#225ed8':'var(--line)';
+ const fill=selected?'#225ed8':edited?'var(--mint)':reading?'var(--warm)':'var(--soft)';
+ const paintStyle=' fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(reading||edited?3:1.6)+'"';
+ let tags=pts.filter(p=>p.id===n.id).map(heading);
+ const tip='@'+n.id+' · '+n.value+' · '+keys.map(k=>k+' → '+label(n[k])).join(' · ')+(tags.length?' · '+tags.join(', '):'');
+ shapes+='<g data-node="'+n.id+'"'+(selected?' class="nodeFocus"':'')+'><title>'+esc(tip)+'</title>';
+ shapes+=tree?'<circle cx="'+x+'" cy="'+y+'" r="21"'+paintStyle+'/>':'<rect x="'+(x-25)+'" y="'+(y-17)+'" width="50" height="34" rx="8"'+paintStyle+'/>';
+ const v=String(n.value);
+ shapes+=lineText(x,y+4.5,v.length<=6?v:v.slice(0,4)+'…',v.length>4?10:v.length>3?12:15,selected?'#fff':'var(--ink)',700);
+ shapes+=lineText(x,y+(tree?35:32),'@'+n.id,11,'var(--muted)');
+ if(!tree&&tags.length){let s=tags.join(' · ');if(s.length>13)s=tags[0].slice(0,8)+' +'+(tags.length-1);shapes+=lineText(x,y-27,s,11,'var(--blue)',600)}
+ shapes+='</g>'
+ }
+ const w=Math.ceil(width),h=Math.ceil(height);
+ const diagram='<div class="nodeViewport" data-kind="'+kind+'"><svg xmlns="http://www.w3.org/2000/svg" class="nodeScene" role="img" aria-label="'+title+' node diagram" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+edges+shapes+labels+'</svg></div>';
+ const key='<div class="legend"><span><i style="--c:#225ed8"></i>Active</span><span><i style="--c:#e49e27"></i>Read</span><span><i style="--c:#10a778"></i>Changed</span><span>@ = node ID</span></div>';
+ html+=box(title,nodes.length+' node'+(nodes.length===1?'':'s')+(extra.size?' · dashed return links':''),diagram+key)
+ }
+ return html+(chips?'<div class="ptrRow">'+chips+'</div>':'')
+}
+
+function live(e,old){
+ const vars=e.vars,all=Object.fromEntries(vars.map(v=>[v.name,v.a])),before=Object.fromEntries(old.vars.map(v=>[v.name,v.a]));
+ const grid=vars.find(v=>/^(grid|board|maze|mat|matrix)$/i.test(v.name));
+ const directions=Array.isArray(all.dx)&&Array.isArray(all.dy)&&all.dx.length===4&&all.dy.length===4;
+ const scalar=vars.filter(v=>!e.points?.some(p=>p.key===v.name)&&!Array.isArray(v.a)&&v.t!=='string');
+ let order=['result','levelSize','k','x','y','nx','ny','d','u','v','mid','low','high','i','j'];
+ scalar.sort((a,b)=>(order.indexOf(a.name)+1||99)-(order.indexOf(b.name)+1||99));
+ const changed=scalar.filter(v=>before[v.name]!==v.a);
+ if(scalar.length>10)for(const v of changed)if(scalar.indexOf(v)>=10){scalar.splice(scalar.indexOf(v),1);scalar.unshift(v)}
+ const metrics=scalar.map(v=>'<div title="'+esc(v.t)+'" class="metric '+(before[v.name]!==v.a?'change':'')+'"><small>'+esc(v.name)+'</small><b>'+esc(short(v.a))+'</b></div>');
+ let h=nodeView(e,old);
+ if(e.stack.length>1)h+=box('Call stack','Newest frame last','<div class="cells callFrames">'+e.stack.slice(-10).map((s,i,r)=>'<div class="v '+(i===r.length-1?'current':'')+'">'+esc(s)+'</div>').join('')+'</div>');
+ h+='<div id="metrics">'+metrics.slice(0,10).join('')+'</div>';
+ if(metrics.length>10)h+='<details data-id="other"><summary>'+ (metrics.length-10)+' more variables</summary><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px">'+metrics.slice(10).join('')+'</div></details>';
+ let arrays=vars.filter(v=>Array.isArray(v.a)||v.t==='string');
+ const priority=v=>isGraph(v)||/^(grid|board|maze|mat|matrix|adj|dp)$/i.test(v.name)?0:/^(queue|stack|priority_queue)</.test(v.t)?1:/^(visited|vis|seen)$/i.test(v.name)?2:3;
+ arrays.sort((a,b)=>priority(a)-priority(b));
+ if(returnedGraph&&e.stack.length===1&&pos>steps.indexOf(returnedGraph)&&!arrays.some(isGraph)){
+  const finalVars=Object.fromEntries(returnedGraph.vars.map(v=>[v.name,v.a]));
+  for(const v of returnedGraph.vars.filter(isGraph))h+=graphCard(v,finalVars,returnedGraph,true)
+ }
+ let extra='';
+ for(let v of arrays){
+ if(directions&&['dx','dy'].includes(v.name))continue;
+ let chunk=displayVar(v,all,before,e);
+ if(grid&&v.name==='visited')extra+='<details data-id="visit"><summary>Visited matrix</summary>'+chunk+'</details>';
+ else h+=chunk
+ }
+ if(directions){
+ h+='<div class="directions">'+all.dx.map((x,i)=>'<div class="'+(all.d===i?'change':'')+'">'+({'-1,0':'↑ Up','1,0':'↓ Down','0,-1':'← Left','0,1':'→ Right'}[[x,all.dy[i]].join()]||('d = '+i))+'<br>'+esc(fmt([x,all.dy[i]]))+'</div>').join('')+'</div>'
+ }
+ h+=extra;
+ if(!vars.length&&!e.nodes)h+='<small>Variables appear here as the program declares them.</small>';
+ const pane=$('live'),open=[...pane.querySelectorAll('details[open]')].map(d=>d.dataset.id);
+ const viewportState=new Map([...pane.querySelectorAll('.graphScroll,.graphRows')].map(el=>[el.className+el.dataset.gid,[el.scrollLeft,el.scrollTop]]));
+ const scroll=pane.scrollTop;pane.innerHTML=h;
+ for(const d of pane.querySelectorAll('details'))if(open.includes(d.dataset.id))d.open=true;
+ pane.scrollTop=scroll;
+ for(const view of pane.querySelectorAll('.graphScroll,.graphRows')){
+  const [left,top]=viewportState.get(view.className+view.dataset.gid)||[0,0];
+  view.scrollLeft=left;view.scrollTop=top;
+  const focus=view.querySelector('[data-state="active"]');
+  if(focus){
+   const a=view.getBoundingClientRect(),b=focus.getBoundingClientRect();
+   if(b.left<a.left||b.right>a.right)view.scrollLeft+=(b.left+b.right-a.left-a.right)/2;
+   if(b.top<a.top||b.bottom>a.bottom)view.scrollTop+=(b.top+b.bottom-a.top-a.bottom)/2
+  }
+ }
+ for(const view of pane.querySelectorAll('.nodeViewport')){
+  const target=view.querySelector('.nodeFocus');
+  if(!target)continue;
+  const a=view.getBoundingClientRect(),b=target.getBoundingClientRect();
+  if(b.right>a.right||b.left<a.left)view.scrollLeft=b.left-a.left-a.width/2+b.width/2;
+  if(b.bottom>a.bottom||b.top<a.top)view.scrollTop=b.top-a.top-a.height/2+b.height/2;
+ }
+ for(const stack of pane.querySelectorAll('.callFrames'))stack.scrollLeft=stack.scrollWidth;
+ for(const target of pane.querySelectorAll('[data-focus]')){const p=target.parentElement;p.scrollLeft=target.getBoundingClientRect().left-p.getBoundingClientRect().left-p.clientWidth/2}
+}
+function render(){
+ const e=steps[pos],old=steps[pos-1]||e,last=pos>=steps.length-1;
+ if(last)stop();
+ $('seek').value=pos;$('count').textContent='Step '+(e?pos+1:0)+' / '+steps.length;
+ $('mode').textContent=err&&last?'Stopped':last?'Finished':current?.wrapped?'Solution + generated main()':'C++ trace';
+ $('prev').disabled=!pos;$('play').disabled=!steps.length;
+ for(const id of ['next','loop','direction','node','call','ret','end','link','visit'])$(id).disabled=last;
+ const pane=$('code');highlight?.classList.remove('active');const line=e?.l||err?.line||1;highlight=pane.children[line-1];
+ if(highlight){highlight.classList.add('active');if(highlight.offsetTop<pane.scrollTop+5||highlight.offsetTop+highlight.offsetHeight>pane.scrollTop+pane.clientHeight-4)pane.scrollTop=Math.max(0,highlight.offsetTop-pane.clientHeight*.34)}
+ $('location').textContent='Line '+line+' / '+sourceLines.length;
+ $('fn').textContent=e?.stack.at(-1)||'Global scope';$('output').textContent=e?.out||'—';$('output').scrollTop=$('output').scrollHeight;
+ $('remain').textContent=current.input.slice(e?.cursor||0).trimStart()||'—';
+ if(!e){$('why').textContent=err?.message||'';$('live').textContent='Edit the program to try again.';return}
+ const explanation={delete:'Delete node',enter:'Function entry',return:'Return',call:'Function call',declare:'Declaration',loop:'Loop condition',check:'Condition',line:'Statement',stopped:'Execution stopped'};
+ let why=e.why;
+ const s=sourceLines[line-1]?.trim()||'';
+ const unit=$('direction').hidden?'nodes':'cells';
+ if(/^levelSize--/.test(s))why+=' This counts '+unit+' left at the current distance.';
+ if(/^levelSize\s*=\s*\w+\.size/.test(s))why+=' All queued '+unit+' belong to the next level.';
+ if(/^result\+\+/.test(s)&&e.vars.some(x=>x.name==='levelSize'))why+=' One BFS level is complete.';
+ if(/^int n[xy]\s*=/.test(s))why+=' This is the candidate '+(s.startsWith('int nx')?'row':'column')+'.';
+ if(e.access.length)why+='  Accessed '+[...new Set(e.access.filter(p=>!e.access.some(z=>z.src.startsWith(p.src+'['))).map(p=>p.name+'['+p.idx.join('][')+']'))].slice(0,5).join(', ')+'.';
+ $('why').innerHTML='<b>'+esc(explanation[e.kind]||e.kind)+' · line '+line+'</b>'+esc(why);
+ $('why').scrollTop=0;live(e,old)
+}
+$('samples').onchange=()=>example($('samples').value);
+$('tests').onchange=()=>example($('samples').value,Number($('tests').value));
+$('next').onclick=()=>go(pos+1);$('prev').onclick=()=>go(pos-1);$('play').onclick=play;
+$('seek').oninput=()=>go(+$('seek').value);
+$('speed').onchange=()=>{if(timer!==null){stop();play()}};
+$('end').onclick=()=>go(steps.length-1);$('reset').onclick=()=>go(0);
+$('loop').onclick=()=>jump(e=>e.kind==='loop'&&!e.why.includes('→ false'));
+$('call').onclick=()=>jump(e=>e.kind==='enter');
+$('ret').onclick=()=>jump(e=>e.kind==='return');
+$('link').onclick=()=>jump(e=>e.rewired);
+$('visit').onclick=()=>jump(e=>e.active&&e.active!==steps[pos]?.active);
+$('jumpStart').onclick=()=>go(start);
+$('trees').onclick=()=>example(String(examples.findIndex(c=>c.title==='Tree · Maximum depth')));
+$('lists').onclick=()=>example(String(examples.findIndex(c=>c.title==='List · Reverse')));
+$('direction').onclick=()=>jump(e=>e.kind==='loop'&&/\bd\s*</.test(sourceLines[e.l-1])&&e.why.includes('true'));
+$('node').onclick=()=>jump(e=>/\.front\s*\(/.test(sourceLines[e.l-1])&&!/\.second/.test(sourceLines[e.l-1]));
+$('code').onclick=ev=>{
+ const line=Number(ev.target.dataset.line);if(!line)return;
+ const next=steps.findIndex((e,i)=>i>pos&&e.l===line),first=steps.findIndex(e=>e.l===line);
+ if(first===-1){$('why').textContent='Line '+line+' has no recorded operation in this run.';return}
+ go(next===-1?first:next)
+};
+$('edit').onclick=()=>{stop();$('problem').textContent='';$('source').value=current?.original||current?.code||'';$('stdin').value=current?.input||'';$('editor').showModal();$('source').focus();$('source').select()};
+$('clear').onclick=()=>{$('source').value='';$('stdin').value='';$('source').focus()};
+$('cancel').onclick=()=>{$('editor').close()};
+$('editor').onclose=()=>{if(task)task()};
+$('help').onclick=()=>{stop();$('guide').showModal()};$('closeHelp').onclick=()=>$('guide').close();
+$('run').onclick=()=>run({code:$('source').value.replace(/\r/g,''),input:$('stdin').value.replace(/\r/g,'')},true);
+$('source').onkeydown=e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const src=$('source');src.setRangeText('    ',src.selectionStart,src.selectionEnd,'end')}};
+$('save').onclick=()=>{
+ if(!current)return;stop();
+ const data=pack({code:current.original||current.code,input:current.input});
+ const marker='<script id="shared" type="application/json">';
+ let i=template.indexOf(marker)+marker.length,j=template.indexOf('</scr'+'ipt>',i);
+ const savedFile=template.slice(0,i)+data+template.slice(j);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([savedFile],{type:'text/html;charset=utf-8'}));a.download='Traceboard-shared.html';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000)
+};
+document.addEventListener('keydown',e=>{
+ if($('editor').open||$('guide').open||e.ctrlKey||e.metaKey||e.altKey||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(pos+(e.key==='ArrowLeft'?-1:1))}
+ if(e.key==='Home'||e.key==='End'){e.preventDefault();go(e.key==='Home'?0:steps.length-1)}
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();play()}
+});
+options();example(custom?'custom':'0');
+
+</script>
+</body></html>

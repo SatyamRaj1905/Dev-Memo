@@ -14,6 +14,23 @@
     - [**Forking V/S Cloning**](#forking-vs-cloning)
     - [**Fetching the updated content**](#fetching-the-updated-content)
     - [**Art of writing meaningful git commit messages**](#art-of-writing-meaningful-git-commit-messages)
+  - [Share a local app with a friend\*\*](#share-a-local-app-with-a-friend)
+    - [**Four ways to share localhost**](#four-ways-to-share-localhost)
+    - [**Cloudflare with a separate Express backend**](#cloudflare-with-a-separate-express-backend)
+      - [**Install cloudflared once**](#install-cloudflared-once)
+      - [**Tab 1 · Start Express and your local database**](#tab-1--start-express-and-your-local-database)
+      - [**Tab 2 · Tunnel the backend first**](#tab-2--tunnel-the-backend-first)
+      - [**Tab 3 · Point your frontend at the backend**](#tab-3--point-your-frontend-at-the-backend)
+      - [**Tab 4 · Tunnel the frontend and share it**](#tab-4--tunnel-the-frontend-and-share-it)
+      - [**Quick launch checklist**](#quick-launch-checklist)
+    - [**How the tunnel works**](#how-the-tunnel-works)
+    - [**CORS and login across two URLs**](#cors-and-login-across-two-urls)
+    - [**One tunnel with a frontend proxy**](#one-tunnel-with-a-frontend-proxy)
+    - [**Other ways to share**](#other-ways-to-share)
+      - [**VS Code Port Forwarding**](#vs-code-port-forwarding)
+      - [**ngrok**](#ngrok)
+      - [**Same Wi-Fi**](#same-wi-fi)
+    - [**Fix common demo problems**](#fix-common-demo-problems)
 
 
 
@@ -541,3 +558,465 @@ You always should write git commit message in such a way that just by reading mo
 
 Or you can also refer to the pdf file named as "Art of writing meaningful git commit messages" present in this repository.
 
+Share a local app with a friend**
+----------
+
+You fixed a bug and want a friend to try it on their phone. A **tunnel** gives them a temporary HTTPS link to the app running on your Mac. Keep your Mac awake and the servers running. You can update your code under the same link while the tunnel stays open.
+
+### **Four ways to share localhost**
+
+| If you want to… | Choose | What to do |
+|---|---|---|
+| Share from your editor | [VS Code Port Forwarding](#vs-code-port-forwarding) | Open **Ports → Forward a Port**. |
+| Get a temporary HTTPS link without signing up | [Cloudflare Quick Tunnel](#cloudflare-with-a-separate-express-backend) | Run `cloudflared tunnel --url http://localhost:3000`. |
+| Inspect incoming requests | [ngrok](#ngrok) | After setup, run `ngrok http 3000`. |
+| Show a friend in the same room | [Same Wi-Fi](#same-wi-fi) | Share your computer’s local IP and port on a trusted network. |
+
+**For React or Next.js with a separate Express API**, check what your browser calls in **DevTools → Network**.
+
+- If it calls `http://localhost:5000/api/…` directly, follow the [two-tunnel setup](#cloudflare-with-a-separate-express-backend) below.
+- If it calls `/api/…` and your frontend server forwards that request to Express, [one tunnel is enough](#one-tunnel-with-a-frontend-proxy). A frontend-only app also needs just one link.
+
+### **Cloudflare with a separate Express backend**
+
+**Two tunnels, four terminal tabs, one link to send.** [Jump to the launch checklist](#quick-launch-checklist) if you have already set this up.
+
+Your friend opens the frontend. The JavaScript running on their device then calls the backend through its own HTTPS address. Express continues talking to MongoDB or PostgreSQL on your computer.
+
+```mermaid
+flowchart TB
+    B["Friend's browser"] -->|"1. Opens the link"| F["Frontend URL"]
+    B -->|"2. Fetches data"| A["Backend URL"]
+    subgraph C["Cloudflare Quick Tunnels"]
+        F
+        A
+    end
+    subgraph M["Your computer"]
+        U["React 5173 or Next.js 3000"]
+        E["Express 5000"] --> D[("MongoDB or PostgreSQL")]
+    end
+    F -->|"Tab 4"| U
+    A -->|"Tab 2"| E
+    classDef ui fill:#e5efff,stroke:#2961b3,color:#102b4e
+    classDef api fill:#dff6ef,stroke:#107969,color:#113d33
+    classDef data fill:#fff1d4,stroke:#a86013,color:#563114
+    class F,U ui
+    class A,E api
+    class D data
+```
+
+**Which URL goes where?** The names below are examples. Copy each complete HTTPS address from your own terminal. Leave off the trailing slash.
+
+| Copy from | Example | Paste into |
+|---|---|---|
+| Tab 2 · Backend | `https://api-sample.trycloudflare.com` | Frontend `VITE_API_URL` or `NEXT_PUBLIC_API_URL` |
+| Tab 4 · Frontend | `https://ui-sample.trycloudflare.com` | Express `FRONTEND_ORIGIN` and your message to your friend |
+| Tab 4 · Hostname only | `ui-sample.trycloudflare.com` | Vite `allowedHosts` or Next.js `allowedDevOrigins` |
+
+> [!WARNING]
+> Both plain tunnel URLs are public. Anyone can discover the API URL in the browser. A development server may expose source code or error details. Use test data, keep authentication and authorization on sensitive routes, and disable real payments, emails and admin actions. CORS cannot protect an unguarded API. For a private demo, use the [email-protected single tunnel](#one-tunnel-with-a-frontend-proxy).
+
+#### **Install cloudflared once**
+
+**macOS** with Homebrew
+
+```bash
+brew install cloudflared
+```
+
+**Windows** in PowerShell
+
+```powershell
+winget install --id Cloudflare.cloudflared --exact
+```
+
+<details>
+<summary><strong>Ubuntu or Debian</strong> · Install from Cloudflare’s signed package repository</summary>
+
+```bash
+sudo install -d -m 0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg \
+  | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' \
+  | sudo tee /etc/apt/sources.list.d/cloudflared.list
+sudo apt-get update && sudo apt-get install cloudflared
+```
+
+</details>
+
+Run `cloudflared --version` to check the installation. Reopen the terminal if it cannot find the command.
+
+#### **Tab 1 · Start Express and your local database**
+
+Start MongoDB or PostgreSQL as usual. If the app already works locally, **keep your existing database connection string** in the backend `.env`. Only Express uses it. Never tunnel port `27017` or `5432`, and never put a database password in `VITE_*` or `NEXT_PUBLIC_*`.
+
+For the examples below, Express listens on `127.0.0.1:5000`. Use your actual port everywhere if it differs. Try 8000 if port 5000 is busy.
+
+From the backend folder, install the middleware once if needed.
+
+```bash
+npm install cors
+```
+
+In `server.js` or `index.js`, merge this into your existing Express setup. Load the backend `.env` before reading `process.env`. Place CORS before authentication and API routes. Replace any earlier unrestricted CORS middleware.
+
+```js
+const cors = require('cors') // For ES modules use import cors from 'cors'
+
+const origins = [
+  'http://localhost:5173',
+  'http://localhost:3000',
+  process.env.FRONTEND_ORIGIN
+].filter(Boolean)
+
+app.use('/api', cors({
+  origin: origins,
+  credentials: true // Only needed for cookies or sessions
+}))
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true })
+})
+```
+
+This assumes you already created `app` and have one `app.listen(...)`. If your routes use a different prefix, adjust `/api`. Leave `FRONTEND_ORIGIN` unset until Tab 4. Your local frontend still works while you set up the tunnels.
+
+```bash
+npm run dev
+```
+
+If that script does not load `.env`, use `node --env-file=.env server.js` on Node.js 22+ with your actual entry filename. Open `http://127.0.0.1:5000/api/health`. You should see `{"ok":true}`.
+
+#### **Tab 2 · Tunnel the backend first**
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:5000
+```
+
+Copy the generated **backend URL** including its random subdomain. For example, the address will look like `https://api-sample.trycloudflare.com`. Check that appending `/api/health` returns the same JSON. Leave this tab open.
+
+#### **Tab 3 · Point your frontend at the backend**
+
+Choose one frontend. Put the URL from Tab 2 in the frontend folder’s `.env.local`. Replace the sample host below with your actual host. Both frameworks expose these prefixed values to the browser.
+
+**React with Vite** · `.env.local`
+
+```dotenv
+VITE_API_URL=https://api-sample.trycloudflare.com
+```
+
+Read the URL in your API client.
+
+```js
+const API = import.meta.env.VITE_API_URL
+```
+
+Start Vite from the frontend folder. Use `http://localhost:5173` when testing locally.
+
+```bash
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+**Next.js** · `.env.local`
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://api-sample.trycloudflare.com
+```
+
+Read the URL in your browser-side Next.js code.
+
+```js
+const API = process.env.NEXT_PUBLIC_API_URL
+```
+
+Start Next.js from the frontend folder. Use `http://localhost:3000` when testing locally.
+
+```bash
+npm run dev -- --hostname 127.0.0.1 --port 3000
+```
+
+**For either frontend**, use the matching `API` declaration above wherever you previously hardcoded `localhost:5000`. Changing the environment file alone will not update a hardcoded URL.
+
+```js
+async function checkApi() {
+  const response = await fetch(API + '/api/health')
+  if (!response.ok) throw new Error('API returned ' + response.status)
+  return response.json()
+}
+```
+
+Call `checkApi()` from a button or effect to test it. For example, an existing `fetch('http://localhost:5000/api/tasks')` becomes `fetch(API + '/api/tasks')`. Restart the dev server after editing `.env.local`. Rebuild if you are serving a compiled frontend.
+
+#### **Tab 4 · Tunnel the frontend and share it**
+
+Run **one** command matching Tab 3.
+
+```bash
+# React with Vite
+cloudflared tunnel --url http://127.0.0.1:5173
+
+# OR Next.js
+cloudflared tunnel --url http://127.0.0.1:3000
+```
+
+**Before sending the link**, copy the new frontend URL into the **backend** `.env`. Use the full origin with `https://`, no path and no final slash.
+
+```dotenv
+FRONTEND_ORIGIN=https://ui-sample.trycloudflare.com
+```
+
+Restart **Tab 1** to load it. Leave both tunnel tabs running so their URLs stay the same.
+
+Then allow the exact frontend **hostname** in your frontend config. It excludes `https://`. Merge the setting into your current export and keep existing plugins.
+
+**Vite** · `vite.config.js` or `vite.config.ts`, inside `defineConfig({ … })`
+
+```js
+server: {
+  allowedHosts: ['ui-sample.trycloudflare.com']
+}
+```
+
+**Next.js** · `next.config.mjs`, for development assets accessed through the tunnel
+
+```js
+export default {
+  allowedDevOrigins: ['ui-sample.trycloudflare.com']
+}
+```
+
+Restart **Tab 3**. Avoid `allowedHosts: true` or a wildcard for every Cloudflare subdomain. Vite checks the hostname receiving the request. Express checks the origin of the page making it.
+
+Open the frontend link on a phone using mobile data. Check that a real page loads records from your demo database. **Send your friend only the Tab 4 link.** Keep the Mac awake and all four tabs running. You can make edits locally and ask your friend to refresh.
+
+#### **Quick launch checklist**
+
+| Tab | Running process | What to remember |
+|---|---|---|
+| 1 | Express on `5000` | Start the database first. Restart Express after setting the frontend origin. |
+| 2 | Cloudflare → `5000` | Backend URL goes in the frontend environment file. |
+| 3 | Vite on `5173` or Next.js on `3000` | Read the new API URL and allow the exact frontend hostname. |
+| 4 | Cloudflare → `5173` or `3000` | Frontend URL goes to Express and your friend. |
+
+**What changes while you edit?** Save a UI component and the dev server can update it over the same URL. Restart Express after a backend edit if your dev script does not watch files. Keep both tunnels running.
+
+**When finished**, press `Control+C` in Tabs 4 and 2. Stop the app servers when done. Remove stale demo hosts and restore the previous local API URL. A new Quick Tunnel gets a new hostname. If only one tunnel restarts, update only the settings that use its URL.
+
+### **How the tunnel works**
+
+The tunnel agent on your Mac opens an encrypted connection **out** to the provider. When your friend opens the HTTPS link, the provider sends the request back through that connection. The agent forwards it to the local port you chose. The response travels back the same way. You can usually leave your router and firewall settings alone.
+
+**Why does the page load but the data disappear?** JavaScript in your friend's browser runs on their device. There, `localhost` means **their phone or laptop**. A server-side call to `127.0.0.1` on your Mac reaches your Mac. That difference explains why changing just the link to the page can leave the API broken.
+
+```mermaid
+flowchart TB
+    UI["Friend opens the demo"] --> A["localhost:5000"]
+    UI --> B["Public API URL"]
+    A --> X["Looks on the friend's device"]
+    X --> Z["No Express server there"]
+    B --> Y["Cloudflare backend tunnel"]
+    Y --> P["Express on your Mac"]
+    P --> OK["200 OK with JSON"]
+    classDef bad fill:#ffe9e7,stroke:#bd4242,color:#742426
+    classDef good fill:#dcf6ec,stroke:#118466,color:#133f34
+    class A,X,Z bad
+    class B,Y,P,OK good
+```
+
+### **CORS and login across two URLs**
+
+An **origin** combines the scheme, hostname and port. Two paths on one origin are fine. Changing just one of those three parts creates a new origin, even on your laptop.
+
+Even though both URLs end in `trycloudflare.com`, their hostnames differ. Express must allow the **origin of the page making the request**. The browser supplies that origin automatically.
+
+```mermaid
+sequenceDiagram
+    participant B as Frontend in browser
+    participant A as Express API
+    B->>A: OPTIONS /api/feedback
+    Note over B,A: May this origin POST JSON?
+    alt Allowed
+        A-->>B: 204 with matching CORS headers
+        B->>A: POST /api/feedback with JSON
+        A-->>B: 201 with CORS headers and saved entry
+    else Missing or mismatched permission
+        A-->>B: No matching allow-origin header
+        Note over B: Browser stops before this POST
+    end
+```
+
+A cross-origin JSON POST normally triggers an `OPTIONS` **preflight** unless the browser has cached permission. A simple GET can reach Express even if the browser later hides the response. **CORS controls what browser JavaScript can read.** Keep authentication and authorization on every protected route.
+
+**Test preflight without writing any data.** Replace the sample frontend origin. Use a new terminal or the Network panel in DevTools.
+
+```bash
+curl -i -X OPTIONS http://127.0.0.1:5000/api/feedback \
+  -H 'Origin: https://ui-sample.trycloudflare.com' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: content-type'
+```
+
+Expect a 2xx response, usually `204`, with `Access-Control-Allow-Origin` matching the frontend, `Access-Control-Allow-Methods` including `POST` and `Access-Control-Allow-Headers` including `content-type`. For cookies, also expect `Access-Control-Allow-Credentials: true`. Repeat with an unlisted origin. It should receive no matching allow-origin header, even if the status is 204. Confirm in **DevTools → Network** because curl does not enforce CORS.
+
+**Cookie sessions** need the precise frontend origin and `credentials: true` in Express. A wildcard `*` cannot be combined with credentialed browser reads. On the frontend, include cookies on login and later requests. Keep session cookies host-only, omit `Domain=localhost` and keep CSRF protection on write requests.
+
+```js
+const response = await fetch(API + '/api/me', {
+  credentials: 'include'
+})
+```
+
+- **Cross-site cookies** — two origins can still be on the same site. If the request is actually cross-site, the cookie typically needs `SameSite=None; Secure`. Browser privacy settings may still block it. One origin avoids this dependency.
+- **HTTPS ends at the provider** — if `express-session` refuses to set a secure cookie, inspect `req.secure` and the forwarded protocol. Trust only known proxies that sanitize forwarded headers. Avoid blindly setting `trust proxy` to `true`.
+
+**Bearer token or JWT** — if your existing login returns an access token for the API, pass it in `Authorization`. If your backend restricts request headers, allow `Authorization` and `Content-Type`. A token in an HttpOnly cookie follows the cookie rules above.
+
+```js
+const response = await fetch(API + '/api/me', {
+  headers: { Authorization: 'Bearer ' + accessToken }
+})
+```
+
+### **One tunnel with a frontend proxy**
+
+Use this when you prefer one address, your app uses cookie sessions, or you want an email check in front of both the UI and API. **Choose this instead of the two-tunnel setup.** Keep Express running locally on `5000` and close the public backend tunnel.
+
+```mermaid
+flowchart TB
+    F["Friend's browser"] -->|"HTTPS"| E["Cloudflare or ngrok"]
+    subgraph Mac["Your Mac"]
+        A["Tunnel agent"] -->|"Local HTTP"| U["Next.js 3000 or Vite 5173"]
+        U -->|"Page or assets"| S["Frontend files"]
+        U -->|"/api requests"| B["Express on port 5000"]
+        B -->|"Private connection"| D[("MongoDB or PostgreSQL")]
+    end
+    A -.->|"1. Opens an outbound connection"| E
+    E -->|"2. Sends requests back through it"| A
+    classDef publicSide fill:#e5efff,stroke:#2961b3,color:#102b4e
+    classDef localSide fill:#dff6ef,stroke:#107969,color:#113d33
+    classDef dataSide fill:#fff1d4,stroke:#a86013,color:#563114
+    class F,E publicSide
+    class A,U,S,B localSide
+    class D dataSide
+```
+
+Call `fetch('/api/health')` in the browser. The frontend server forwards the request to `http://127.0.0.1:5000/api/health`. The browser sees a single origin, so it needs no cross-origin permission for that call. Keep any app-specific authentication and CSRF checks.
+
+**Next.js** · merge this rewrite into `next.config.mjs`. A running Next.js server is required. Static exports cannot proxy requests.
+
+```js
+export default {
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: 'http://127.0.0.1:5000/api/:path*'
+      }
+    ]
+  }
+}
+```
+
+**React with Vite** · merge the proxy into `server` in `vite.config.js`. Retain the exact `allowedHosts` setting for the current frontend link.
+
+```js
+server: {
+  allowedHosts: ['ui-sample.trycloudflare.com'],
+  proxy: {
+    '/api': { target: 'http://127.0.0.1:5000', changeOrigin: true }
+  }
+}
+```
+
+Restart the frontend and test `/api/health` on its own port. Then tunnel only that port. To limit access to two people, use `cloudflared` 2026.9.2 or newer and replace both emails. Use `5173` for Vite.
+
+```bash
+cloudflared tunnel --url http://127.0.0.1:3000 \
+  --allowed-mail you@example.com \
+  --allowed-mail friend@example.com
+```
+
+Your friend enters a PIN received by email. Update the frontend host setting if the URL changes. This interactive check works well on the page itself. Putting a login screen in front of a separate API can interrupt browser preflights.
+
+### **Other ways to share**
+
+For a frontend-only app or an app with the proxy above, share just the frontend port. Substitute `5173` for `3000` when using Vite.
+
+#### **VS Code Port Forwarding**
+
+1. Open **Ports** beside **Terminal**. If it is hidden, open the Command Palette and run `Ports: Focus on Ports View`.
+2. Click **Forward a Port**, sign in with GitHub if prompted and enter `3000` or `5173`.
+3. The port starts private. For a public demo, right-click the port and choose **Port Visibility → Public**. Anyone with the link can reach it.
+4. Copy **Forwarded Address**. Allow its exact hostname in the frontend if required. Stop forwarding from **Ports** when finished.
+
+#### **ngrok**
+
+Install it once on macOS and get your [authtoken](https://dashboard.ngrok.com/get-started/your-authtoken). The following zsh prompt keeps the token out of shell history.
+
+```zsh
+brew install ngrok
+read -rs "NGROK_TOKEN?Paste your ngrok authtoken and press Return: "
+echo
+ngrok config add-authtoken "$NGROK_TOKEN"
+unset NGROK_TOKEN
+ngrok http 3000
+```
+
+Share the HTTPS forwarding URL. A free account may show your friend a **Visit** warning page. The local request inspector at `http://127.0.0.1:4040` can show sensitive headers and request bodies. Keep it private.
+
+<details>
+<summary><strong>Limit ngrok access to two Google accounts</strong></summary>
+
+Stop the plain ngrok command with `Control+C`. Save this policy as `demo-policy.yml` in the folder where you will run ngrok. Use the addresses associated with your Google accounts. The first rule signs visitors in. The second denies anyone outside the list.
+
+```yaml
+on_http_request:
+  - actions:
+      - type: oauth
+        config:
+          provider: google
+  - expressions:
+      - "!(actions.ngrok.oauth.identity.email in ['you@example.com', 'friend@example.com'])"
+    actions:
+      - type: deny
+        config:
+          status_code: 403
+```
+
+```bash
+ngrok http http://127.0.0.1:3000 --traffic-policy-file demo-policy.yml
+```
+
+</details>
+
+#### **Same Wi-Fi**
+
+On a trusted network, stop the loopback-only frontend first. Start **one** frontend with a LAN listener.
+
+```bash
+# React with Vite
+npm run dev -- --host 0.0.0.0 --port 5173 --strictPort
+
+# OR Next.js
+npm run dev -- --hostname 0.0.0.0 --port 3000
+```
+
+Find the computer’s Wi-Fi IPv4 address. On macOS, open **System Settings → Wi-Fi → Details → TCP/IP** or run `ifconfig`. On Windows use `ipconfig`. On Linux use `ip -4 addr`.
+
+If the address is `192.168.1.23`, your friend opens `http://192.168.1.23:5173` for Vite or `http://192.168.1.23:3000` for Next.js. The address `0.0.0.0` tells the server where to listen. Share the actual Wi-Fi address. Both devices must be able to reach each other. Guest Wi-Fi may isolate devices. Use the frontend proxy to keep Express private.
+
+### **Fix common demo problems**
+
+| What you see | What to check first |
+|---|---|
+| `502` or connection refused | Test Express at `127.0.0.1:5000/api/health` and the frontend on `5173` or `3000`. Check which tunnel targets the wrong port. Keep the Mac awake. |
+| Vite says the host is blocked | Check `server.allowedHosts` for the exact Tab 4 hostname, without `https://`. Restart Vite. |
+| `404` or HTML instead of JSON | Inspect **Request URL**, **Content-Type** and **Response** in Network. Look for a missing or doubled `/api`, a fallback page, an expired session or an ngrok warning. |
+| Browser reports mixed content | Call an HTTPS API from an HTTPS page, or use the relative path. A CORS header cannot fix insecure transport. |
+| An ngrok API GET returns a warning page | Check the body first. For your own ngrok endpoint, send `ngrok-skip-browser-warning: 1`. Cross-origin calls must allow this request header in preflight too. |
+| CORS error on `OPTIONS` | Check the exact frontend origin and required headers. A `302` to a login page or a `401` before CORS middleware can stop the real request. |
+| Login redirects to localhost | Register the exact HTTPS callback URL in your OAuth app and update your auth library's public base URL. Recheck both when the tunnel hostname changes. |
+| Login works but the next request is `401` | Inspect the browser's blocked-cookie reason, domain, path, `Secure` and `SameSite`. Check credentials on both login and follow-up requests. |
+| The UI works but streaming stalls | Check whether the app uses SSE. Quick Tunnels lack SSE support. For WebSockets, use `wss://` on HTTPS and verify that the proxy forwards upgrades. |
+
+Quick Tunnels support up to 200 requests in flight. A new request above that limit can return `429`. If your friend needs access while your computer is asleep, use a hosted preview.

@@ -14,7 +14,7 @@
     - [**Forking V/S Cloning**](#forking-vs-cloning)
     - [**Fetching the updated content**](#fetching-the-updated-content)
     - [**Art of writing meaningful git commit messages**](#art-of-writing-meaningful-git-commit-messages)
-  - [Share a local app with a friend\*\*](#share-a-local-app-with-a-friend)
+  - [**Share a local app with a friend**](#share-a-local-app-with-a-friend)
     - [**Four ways to share localhost**](#four-ways-to-share-localhost)
     - [**Cloudflare with a separate Express backend**](#cloudflare-with-a-separate-express-backend)
       - [**Install cloudflared once**](#install-cloudflared-once)
@@ -558,7 +558,7 @@ You always should write git commit message in such a way that just by reading mo
 
 Or you can also refer to the pdf file named as "Art of writing meaningful git commit messages" present in this repository.
 
-Share a local app with a friend**
+**Share a local app with a friend**
 ----------
 
 You fixed a bug and want a friend to try it on their phone. A **tunnel** gives them a temporary HTTPS link to the app running on your Mac. Keep your Mac awake and the servers running. You can update your code under the same link while the tunnel stays open.
